@@ -2244,100 +2244,170 @@ const SBCS_TABLES = {
       };
     },
 
+    // Bijoy (SutonnyMJ / ChandrabatiMJ ANSI) -> Unicode Bengali.
+    // Based on bijoy_converter.py (glyph table + visual->logical reordering), with fixes
+    // found by stress testing: candrabindu no longer jumps into the next syllable,
+    // ো/ৌ are always composed (also across a reph or candrabindu), pre-kars only
+    // reorder around real consonants, ya-phala after ra uses ZWJ (Unicode's র\u200D্য),
+    // standalone half/subscript glyphs and NFKC-damaged PDF text are handled.
+    _bijoyTables: null,
+
+    _getBijoyTables() {
+      if (this._bijoyTables) return this._bijoyTables;
+      // 1. Normalised before lookup: PDF ToUnicode-CMap / WinAnsi-shifted glyphs, and
+      //    glyphs that NFKC copy-paste turned into space + combining mark (or Greek mu).
+      const pre = {
+        "\u2024": "Š", "\u2025": "‹", "\u2027": "‘", "\u2028": "’", "\u2023": "‰", "–": "y",
+        " \u0308": "¨", "\u0308": "¨", " \u0304": "¯", "\u0304": "¯", " \u0327": "¸", "\u0327": "¸",
+        "μ": "µ"
+      };
+      // 2. Glyph table, matched longest-first in a single pass (output is never re-scanned).
+      const map = {
+        "i¨": "র\u200D্য", "ª¨": "্র্য", "¤cÖ": "ম্প্র", "²": "ক্ষ্ম", "°": "ক্ক", "±": "ক্ট",
+        "³": "ক্ত", "K¡": "ক্ব", "¯Œ": "স্ক্র", "µ": "ক্র", "K¬": "ক্ল", "¶": "ক্ষ",
+        "ÿ": "ক্ষ", "·": "ক্স", "¸": "গু", "¹": "গ্গ", "»": "গ্ধ", "Mœ": "গ্ন",
+        "M¥": "গ্ম", "M\u00AD": "গ্ল", "Mø": "গ্ল", "¼": "ঙ্ক", "•¶": "ঙ্ক্ষ", "•ÿ": "ঙ্ক্ষ",
+        "•L": "ঙ্খ", "½": "ঙ্গ", "•N": "ঙ্ঘ", "•": "ৈ", "”Q¡": "চ্ছ্ব", "”Q¦": "চ্ছ্ব",
+        "”P": "চ্চ", "”Q": "চ্ছ", "”T": "চ্ঞ", "ñ": "শ্ছ", "¾¡": "জ্জ্ব", "¾": "জ্জ",
+        "À": "জ্ঝ", "Á": "জ্ঞ", "R¡": "জ্ব", "Â": "ঞ্চ", "Ã": "ঞ্ছ", "Ä": "ঞ্জ",
+        "Å": "ঞ্ঝ", "Æ": "ট্ট", "U¡": "ট্ব", "U¥": "ট্ম", "Ç": "ড্ড", "È": "ণ্ট",
+        "É": "ণ্ঠ", "Ý": "ন্স", "Ê": "ণ্ড", "Ð": "ণ্ড", "š‘": "ন্তু", "Y^": "ণ্ব",
+        "Yœ": "ণ্ণ", "Ë¡": "ত্ত্ব", "Ë": "ত্ত", "Ì": "ত্থ", "Z¥": "ত্ম", "š—¡": "ন্ত্ব",
+        "šÍ¡": "ন্ত্ব", "šÍ¦": "ন্ত্ব", "š§": "ন্ম", "Z¡": "ত্ব", "Î": "ত্র", "_¡": "থ্ব",
+        "›Ø": "ন্দ্ব", "˜M": "দ্গ", "˜N": "দ্ঘ", "Ï": "দ্দ", "×": "দ্ধ", "˜¡": "দ্ব",
+        "Ø": "দ্ব", "™¢": "দ্ভ", "Ù": "দ্ম", "`ª“": "দ্রু", "aŸ": "ধ্ব", "a¥": "ধ্ম",
+        "›U": "ন্ট", "Ú": "ন্ঠ", "Û": "ন্ড", "šÍ": "ন্ত", "š—": "ন্ত", "š¿": "ন্ত্র",
+        "š’": "ন্থ", "›`": "ন্দ", "Ü": "ন্ধ", "bœ": "ন্ন", "š^": "ন্ব", "b¥": "ন্ম",
+        "Þ": "প্ট", "ß": "প্ত", "cœ": "প্ন", "à": "প্প", "cø": "প্ল", "c\u00AD": "প্ল",
+        "á": "প্স", "d¬": "ফ্ল", "â": "ব্জ", "ã": "ব্দ", "ä": "ব্ধ", "eŸ": "ব্ব",
+        "e\u00AD": "ব্ল", "eø": "ব্ল", "å“": "ভ্রু", "å": "ভ্র", "gœ": "ম্ন", "¤œ": "ম্ন",
+        "¤ú": "ম্প", "ç": "ম্ফ", "¤^": "ম্ব", "¤¢": "ম্ভ", "¤£": "ম্ভ্র", "¤§": "ম্ম",
+        "¤\u00AD": "ম্ল", "¤ø": "ম্ল", "ªƒ": "্রূ", "i“": "রু", "iæ": "রু", "iƒ": "রূ",
+        "é": "ল্ক", "ê": "ল্গ", "ë": "ল্ট", "ì": "ল্ড", "í": "ল্প", "î": "ল্ফ",
+        "j¦": "ল্ব", "j¥": "ল্ম", "j\u00AD": "ল্ল", "jø": "ল্ল", "ï": "শু", "ð": "শ্চ",
+        "kœ": "শ্ন", "k¦": "শ্ব", "k¥": "শ্ম", "k\u00AD": "শ্ল", "kø": "শ্ল", "¶è": "ক্ষ্ণ",
+        "®…": "ষ্ক্র", "®‹": "ষ্ক", "®Œ": "ষ্ক্র", "ó": "ষ্ট", "ô": "ষ্ঠ", "ò": "ষ্ণ",
+        "®ú": "ষ্প", "õ": "ষ্ফ", "®§": "ষ্ম", "¯‹": "স্ক", "÷": "স্ট", "ö": "স্খ",
+        "¯—": "স্ত", "¯Í": "স্ত", "¯‘": "স্তু", "¯¿": "স্ত্র", "¯’": "স্থ", "mœ": "স্ন",
+        "¯ú": "স্প", "ù": "স্ফ", "¯^": "স্ব", "¯§": "স্ম", "¯\u00AD": "স্ল", "¯ø": "স্ল",
+        "û": "হু", "nè": "হ্ণ", "nŸ": "হ্ব", "ý": "হ্ন", "þ": "হ্ম", "n¬": "হ্ল",
+        "ü": "হৃ", "©": "র্", "Av": "আ", "A": "অ", "B": "ই", "C": "ঈ",
+        "D": "উ", "E": "ঊ", "F": "ঋ", "G": "এ", "H": "ঐ", "I": "ও",
+        "J": "ঔ", "K": "ক", "L": "খ", "M": "গ", "N": "ঘ", "O": "ঙ",
+        "P": "চ", "Q": "ছ", "R": "জ", "S": "ঝ", "T": "ঞ", "U": "ট",
+        "V": "ঠ", "W": "ড", "X": "ঢ", "Y": "ণ", "Z": "ত", "_": "থ",
+        "`": "দ", "a": "ধ", "b": "ন", "c": "প", "d": "ফ", "e": "ব",
+        "f": "ভ", "g": "ম", "h": "য", "i": "র", "j": "ল", "k": "শ",
+        "l": "ষ", "m": "স", "n": "হ", "o": "\u09DC", "p": "\u09DD", "q": "\u09DF",
+        "r": "ৎ", "0": "০", "1": "১", "2": "২", "3": "৩", "4": "৪",
+        "5": "৫", "6": "৬", "7": "৭", "8": "৮", "9": "৯", "v": "া",
+        "w": "ি", "x": "ী", "y": "ু", "z": "ু", "æ": "ু", "~": "ূ",
+        "‚": "ূ", "„": "ৃ", "…": "ৃ", "‡": "ে", "†": "ে", "‰": "ৈ",
+        "ˆ": "ৈ", "Š": "ৗ", "Ñ": "–", "Ô": "‘", "Õ": "’", "|": "।",
+        "\\": "॥", "Ò": "“", "Ó": "”", "s": "ং", "t": "ঃ", "u": "ঁ",
+        "ª": "্র", "Ö": "্র", "«": "্র", "¨": "্য", "&": "্", "¡": "্ব",
+        "¦": "্ব", "Ÿ": "্ব", "œ": "্ন", "§": "্ম",
+        // Subscript (phala) glyphs that otherwise only appear inside the pairs above.
+        "¥": "্ম", "¬": "্ল", "\u00AD": "্ল", "ø": "্ল", "^": "্ব", "¢": "্ভ",
+        "£": "্ভ্র", "è": "্ণ",
+        // Half-form glyphs (a consonant + hasanta) followed by something not listed above.
+        "¯": "স্", "®": "ষ্", "¤": "ম্", "š": "ন্", "›": "ন্", "˜": "দ্", "™": "দ্"
+      };
+      const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const keyRe = (obj) => new RegExp(Object.keys(obj).sort((a, b) => b.length - a.length).map(esc).join("|"), "g");
+      this._bijoyTables = { pre, preRe: keyRe(pre), map, mapRe: keyRe(map) };
+      return this._bijoyTables;
+    },
+
+    _bijoyReorder(word) {
+      const HASANTA = "্";
+      const isJoiner = (c) => c === "\u200C" || c === "\u200D";
+      const isConsonant = (c) => {
+        if (!c) return false;
+        const o = c.charCodeAt(0);
+        return (o >= 0x0995 && o <= 0x09B9) || (o >= 0x09DC && o <= 0x09DF);
+      };
+      const isKar = (c) => "ািীুূৃেৈোৌৗ".includes(c);
+      const isDiacritic = (c) => "ঁংঃ".includes(c);
+      const isPreKar = (c) => "িেৈ".includes(c);
+      const isPostKar = (c) => "াীুূৃৗোৌ".includes(c);
+
+      const chars = Array.from(word);
+      let i = 0;
+      while (i < chars.length) {
+        let n = chars.length;
+        // Hasanta typed after a kar/modifier belongs before it.
+        if (i > 0 && chars[i] === HASANTA && (isKar(chars[i - 1]) || isDiacritic(chars[i - 1])) && i < n - 1) {
+          chars.splice(i - 1, 3, chars[i], chars[i + 1], chars[i - 1]);
+        }
+        // র + ্ + C (not itself after a hasanta) -> C + র + ্
+        n = chars.length;
+        if (i > 0 && i < n - 1 && chars[i] === HASANTA && chars[i - 1] === "র" && (i < 2 || chars[i - 2] !== HASANTA) && isConsonant(chars[i + 1])) {
+          chars.splice(i - 1, 3, chars[i + 1], chars[i - 1], chars[i]);
+        }
+        // Visual reph (র্ after the consonant cluster and its kars) -> before the cluster.
+        n = chars.length;
+        if (i < n - 1 && chars[i] === "র" && chars[i + 1] === HASANTA && (i === 0 || chars[i - 1] !== HASANTA)) {
+          let k = i - 1;
+          while (k >= 0 && (isKar(chars[k]) || isDiacritic(chars[k]))) k--;
+          if (k >= 0 && isConsonant(chars[k])) {
+            let start = k;
+            while (start >= 2 && chars[start - 1] === HASANTA && isConsonant(chars[start - 2])) start -= 2;
+            const reph = chars.slice(i, i + 2);
+            const cluster = chars.slice(start, i);
+            chars.splice(start, i + 2 - start, ...reph, ...cluster);
+            i += 2;
+            continue;
+          }
+        }
+        // Pre-base kar (ি ে ৈ) typed before its consonant cluster -> after it.
+        n = chars.length;
+        if (i < n - 1 && isPreKar(chars[i]) && isConsonant(chars[i + 1])) {
+          let j = 1;
+          while (i + j < n && isConsonant(chars[i + j])) {
+            if (i + j + 1 < n && chars[i + j + 1] === HASANTA) j += 2;
+            else if (i + j + 2 < n && isJoiner(chars[i + j + 1]) && chars[i + j + 2] === HASANTA) j += 3;
+            else break;
+          }
+          if (i + j >= n) j = n - 1 - i;
+          const cluster = chars.slice(i + 1, i + j + 1);
+          const kar = chars[i];
+          let extra = 0;
+          let rep;
+          if (kar === "ে" && i + j + 1 < n && chars[i + j + 1] === "া") { rep = ["ো"]; extra = 1; }
+          else if (kar === "ে" && i + j + 1 < n && chars[i + j + 1] === "ৗ") { rep = ["ৌ"]; extra = 1; }
+          else rep = [kar];
+          chars.splice(i, j + extra + 1, ...cluster, ...rep);
+          i += j + 1;
+          continue;
+        }
+        // Candrabindu typed before a post-base kar -> after it. (A pre-base kar after
+        // it starts the next syllable, so it is left alone.)
+        n = chars.length;
+        if (i < n - 1 && chars[i] === "ঁ" && isPostKar(chars[i + 1])) {
+          const t = chars[i]; chars[i] = chars[i + 1]; chars[i + 1] = t;
+        }
+        i++;
+      }
+      return chars.join("");
+    },
+
     bijoyToUnicode(text) {
       if (!text) return "";
-      let processed = String(text);
-      const bijoy_map = {
-        "|": "।", "i¨": "র‌্য", "ª¨": "্র্য", "°": "ক্ক", "±": "ক্ট", "³": "ক্ত",
-        "K¡": "ক্ব", "µ": "ক্র", "K¬": "ক্ল", "¶": "ক্ষ", "¨y": "্যু", "®ú": "ষ্প",
-        "ÿ": "ক্ষ", "·": "ক্স", "¸": "গু", "»": "গ্ধ", "Mœ": "গ্ন", "¤§": "ম্ম",
-        "M¥": "গ্ম", "M­": "গ্ল", "¼": "ঙ্ক", "•¶": "ঙ্ক্ষ", "•L": "ঙ্খ", "½": "ঙ্গ",
-        "•N": "ঙ্ঘ", "”P": "চ্চ", "”Q": "চ্ছ", "”Q¡": "চ্ছ্ব", "”T": "চ্ঞ", "¾¡": "জ্জ্ব",
-        "g¥": "ম্ন", "¾": "জ্জ", "fz¨": "ভ্যু", "À": "জ্ঝ", "Á": "জ্ঞ", "R¡": "জ্ব",
-        "Â": "ঞ্চ", "Ã": "ঞ্ছ", "Ä": "ঞ্জ", "Å": "ঞ্ঝ", "Æ": "ট্ট", "U¡": "ট্ব",
-        "U¥": "ট্ম", "Ç": "ড্ড", "È": "ণ্ট", "É": "ণ্ঠ", "Ý": "ন্স", "Ê": "ণ্ড",
-        "š‘": "ন্তু", "Y^": "ণ্ব", "Ë": "ত্ত", "Ë¡": "ত্ত্ব", "Ì": "ত্থ", "Z¥": "ত্ম",
-        "š—¡": "ন্ত্ব", "Z¡": "ত্ব", "Î": "ত্র", "_¡": "থ্ব", "˜M": "দ্গ", "˜N": "দ্ঘ",
-        "Ï": "দ্দ", "ï": "শু", "×": "দ্ধ", "Ø": "দ্ব", "™¢": "দ্ভ", "Ù": "দ্ম",
-        "`ª“": "দ্রু", "aŸ": "ধ্ব", "a¥": "ধ্ম", "›U": "ন্ট", "Ú": "ন্ঠ", "Û": "ন্ড",
-        "šÍ": "ন্ত", "š—": "ন্ত", "š¿": "ন্ত্র", "š’": "ন্থ", "›`": "ন্দ", "›Ø": "ন্দ্ব",
-        "Ü": "ন্ধ", "bœ": "ন্ন", "š^": "ন্ব", "b¥": "ন্ম", "Þ": "প্ট", "ß": "প্ত",
-        "cœ": "প্ন", "à": "প্প", "cø": "প্ল", "kø": "শ্ল", "jø": "ল্ল", "c­": "প্ল",
-        "á": "প্স", "d¬": "ফ্ল", "â": "ব্জ", "ã": "ব্দ", "ä": "ব্ধ", "eŸ": "ব্ব",
-        "e­": "ব্ল", "å": "ভ্র", "gœ": "ম্ন", "¤ú": "ম্প", "ç": "ম্ফ", "¤^": "ম্ব",
-        "¤¢": "ম্ভ", "¤£": "ম্ভ্র", "¤¬": "ম্ল", "j¨": "ক্য", "l¨": "দ্য", "i“": "রু",
-        "iƒ": "রূ", "…": "ৃ", "†": "ে", "‡": "ে", "ë": "ল্ট", "ü": "হৃ",
-        "ú": "ু", "û": "হু", "ˆ": "ৈ", "‰": "ৈ", "Š": "ৗ", "Œ": "ৌ",
-        "•": "ঙ্", "œ": "ণ", "Ÿ": "্ব", "¡": "্ব", "¢": "্ভ", "£": "্ভ্র",
-        "¥": "্ম", "¦": "্ব", "§": "্ম", "©": "র্", "ª": "্র", "«": "্র",
-        "¬": "্ল", "­": "্ল", "Av": "আ", "B": "ই", "®‹": "ষ্ক", "Y¡": "ণ্ব",
-        "C": "ঈ", "D": "উ", "E": "ঊ", "F": "ঋ", "G": "এ", "H": "ঐ",
-        "I": "ও", "J": "ঔ", "K": "ক", "L": "খ", "M": "গ", "N": "ঘ",
-        "O": "ঙ", "P": "চ", "Q": "ছ", "R": "জ", "S": "ঝ", "T": "ঞ",
-        "U": "ট", "V": "ঠ", "W": "ড", "X": "ঢ", "Y": "ণ", "Z": "ত",
-        "r": "ৎ", "_": "থ", "`": "দ", "a": "ধ", "b": "ন", "c": "প",
-        "d": "ফ", "e": "ব", "f": "ভ", "g": "ম", "h": "য", "i": "র",
-        "j": "ল", "k": "শ", "l": "ষ", "m": "স", "n": "হ", "o": "ড়",
-        "p": "ঢ়", "q": "য়", "s": "ং", "t": "ঃ", "u": "ঁ", "w": "ি",
-        "‚": "ূ", "x": "ী", "y": "ু", "z": "ু", "v": "া", "0": "০",
-        "1": "১", "2": "২", "3": "৩", "4": "৪", "5": "৫", "6": "৬",
-        "7": "৭", "8": "৮", "9": "৯", "&": "্", "‘": "‘", "’": "’",
-        "“": "“", "”": "”", "ô": "ষ্ঠ", "μ": "ক্র", "é": "ল্ক", "^": "্ব",
-        "Ð": "ণ্ড", " ̧": "গু", "ð": "শ্চ", "æ": "ু", "„": "ৃ", "mœ": "স্ন",
-        " ̈": "্য", "A": "অ", "Ö": "্র", "ó": "ষ্ট", "~": "ূ", "j¦": "ল্ব",
-        "ê": "ল্গ", "ì": "ল্ড", "¯ú": "স্প", " ̄ú": "স্প", "j¥": "ল্ম", "kœ": "শ্ন",
-        "k¦": "শ্ব", "k¥": "শ্ম", "k­": "শ্ল", "®Œ": "ষ্ক্র", "ò": "ষ্ণ", "õ": "ষ্ফ",
-        "®§": "ষ্ম", "ö": "স্খ", "¯¿": "স্ত্র", "̄¿": "স্ত্র", "ù": "স্ফ", "¯­": "স্ল",
-        "þ": "হ্ম", "n¬": "হ্ল", "...": "ৃ", "¨": "্য", "˜¡": "দ্ব", "î": "ল্ফ",
-        "¯Œ": "স্ক্র", " ̄Œ": "স্ক্র", "¯‹": "স্ক", " ̄‹": "স্ক", "¯‘": "স্তু", "̄‘": "স্তু",
-        "¯’": "স্থ", " ̄’": "স্থ", "¯^": "স্ব", " ̄^": "স্ব", "¯§": "স্ম", "̄§": "স্ম",
-        "¯ø": "স্ল", "̄ø": "স্ল", "¯Í": "স্ত", " ̄Í": "স্ত", "÷": "স্ট", " ̄^©": "র্স্ব",
-        "í": "ল্প", "²": "ক্ষ্ম", "ý": "হ্ন", "nè": "হ্ণ", "¶œ": "ক্ষ্ন", "¶è": "ক্ষ্ণ",
-        "¶¨©": "র্ক্ষ্য", "M¨©": "র্গ্য", "MÖ©": "র্গ্র", "N¨©": "র্ঘ্য", "½©": "র্ঙ্গ", "”Q©": "র্চ্ছ",
-        "P¨©": "র্চ্য", "Á©": "র্জ্ঞ", "R¨©": "র্জ্য", "R¡©": "র্জ্ব", "X¨©": "র্ঢ্য", "Y¨©": "র্ণ্য",
-        "Ë©": "র্ত্ত", "Z¥©": "র্ত্ম", "Z¨©": "র্ত্য", "Î©": "র্ত্র", "Z¡©": "র্ত্ব", "_¨©": "র্থ্য",
-        "×©": "র্দ্ধ", "`¨©": "র্দ্য", "`ª©": "র্দ্র", "Ø©": "র্দ্ব", "aœ©": "র্ধ্ন", "a¥©": "র্ধ্ম",
-        "a¨©": "র্ধ্য", "aª©": "র্ধ্র", "aŸ©": "র্ধ্ব", "b¨©": "র্ন্য", "eª©": "র্ব্র", "f¨©": "র্ভ্য",
-        "å©": "র্ভ্র", "g¨©": "র্ম্য", "e¨©": "র্ব্য", "k¦©": "র্শ্ব", "ó©": "র্ষ্ট", "ò©": "র্ষ্ণ",
-        "®§©": "র্ষ্ম", "l¨©": "র্ষ্য", "óª©": "র্ষ্ট্র", "¯^©": "র্স্ব", "n¨©": "র্হ্য", "nª©": "র্হ্র",
-        "Ñ": "—", "Ô": "‘", "Õ": "’", "Ò": "“", "Ó": "”", "র্": "র্"
-      };
-
-      const isBanglaBanjonborno = (c) => c && "কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহড়ঢ়য়ৎংঃঁ".includes(c);
-      const isBanglaPreKar = (c) => c && "িেৈ".includes(c);
-      const isBanglaHalant = (c) => c === '্';
-
-      const sortedKeys = Object.keys(bijoy_map).sort((a, b) => b.length - a.length);
-      for (const key of sortedKeys) {
-        const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const regex = new RegExp(escapedKey, 'g');
-        processed = processed.replace(regex, bijoy_map[key]);
-      }
-
-      processed = processed.replace(/([ক-হড়ঢ়য়ংঃঁ])(র্)([ািীুূৃৄৢৣেৈোৌ]?)/g, '$2$1$3');
-
-      let processedText = "";
-      for (let i = 0; i < processed.length; i++) {
-        if (isBanglaPreKar(processed[i]) && i + 1 < processed.length) {
-          let clusterEnd = i + 1;
-          while (clusterEnd < processed.length) {
-            if (isBanglaBanjonborno(processed[clusterEnd]) && isBanglaHalant(processed[clusterEnd + 1])) {
-              clusterEnd += 2;
-            } else if (isBanglaBanjonborno(processed[clusterEnd])) {
-              clusterEnd += 1;
-              break;
-            } else {
-              break;
-            }
-          }
-          const cluster = processed.substring(i + 1, clusterEnd);
-          processedText += cluster + processed[i];
-          i = clusterEnd - 1;
-        } else {
-          processedText += processed[i];
-        }
-      }
-      return processedText.replace(/\u09C7\u09BE/g, '\u09CB').replace(/\u09C7\u09D7/g, '\u09CC');
+      const t = this._getBijoyTables();
+      const s = String(text).replace(t.preRe, (m) => t.pre[m]);
+      // Convert word by word: reordering never crosses whitespace, this keeps long
+      // documents linear-time, and words that are already Unicode Bengali (mixed
+      // input) are passed through instead of being reordered a second time.
+      return s.split(/(\s+)/).map((word) => {
+        if (!word || /^\s+$/.test(word) || /[\u0980-\u09FF]/.test(word)) return word;
+        let w = word.replace(t.mapRe, (m) => t.map[m]);
+        w = w.replace(/্{2,}/g, "্");
+        w = this._bijoyReorder(w).replace(/্{2,}/g, "্");
+        // Compose split o/au-kar (also when a candrabindu or reph separated the halves).
+        w = w.replace(/ে(ঁ?)া/g, "ো$1").replace(/ে(ঁ?)ৗ/g, "ৌ$1");
+        return w.replace(/অা/g, "আ");
+      }).join("");
     },
 
     unicodeToBijoy(text) {

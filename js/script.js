@@ -3372,7 +3372,7 @@ Volume  : ${vol}%`;
             else if (fmt === 'UPC') content = '19971123021';
             else if (fmt === 'CODE128A') content = 'NULL';
             else if (fmt === 'CODE128C') content = '17102005';
-            else if (fmt === 'UPCE') content = '20040317';
+            else if (fmt === 'UPCE') content = '01234565';
             else if (fmt === 'pharmacode') content = '3010';
             else if (fmt === 'ITF14') content = '2002120912009';
             else if (fmt === 'codabar') content = '17102005';
@@ -6398,8 +6398,21 @@ Volume  : ${vol}%`;
 
         jumpToCodePoint(currentCp);
 
+        // Prefetch CJK datasets used by synchronous lookups (findRadicalForCodePoint,
+        // getPedagogicalInfo, Unihan definition search) now that they are no longer
+        // loaded eagerly by index.html.
         if (engine.ensureUnihan && !engine.unihanBmpCache) {
           engine.ensureUnihan(0x4E00);
+        }
+        if (engine.ensureRSIndex && !engine.rsIndexCache) {
+          engine.ensureRSIndex().then(data => {
+            if (data && !rsData) rsData = data;
+          });
+        }
+        if (engine.ensurePedagogy && !engine.cjkPedagogyCache) {
+          engine.ensurePedagogy().then(data => {
+            if (data && !pedData) pedData = data;
+          });
         }
 
         if (engine.loadUnicodeData && !engine.unicodeDataLoaded) {
@@ -6939,7 +6952,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
             const bcRes = window.TextEngine.generateBarcode(cleanText, bcOpts);
 
             if (bcRes.error) {
-              this.setStatus('Barcode Error: ' + bcRes.error);
+              this.setStatus('barcode error: ' + bcRes.error);
               break;
             }
 
@@ -6949,17 +6962,17 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
 
             if (outputFmt === 'svg') {
               textarea.value = svgXml;
-              this.setStatus(`Generated Barcode SVG (${bcRes.format})`);
+              this.setStatus(`generated barcode SVG (${bcRes.format})`);
             } else if (outputFmt === 'ascii') {
               textarea.value = asciiArt;
-              this.setStatus(`Generated ASCII Barcode (${bcRes.format})`);
+              this.setStatus(`generated ASCII barcode (${bcRes.format})`);
             } else if (outputFmt === 'dataurl') {
               textarea.value = dataUrl;
-              this.setStatus(`Generated PNG Data URL (${bcRes.format})`);
+              this.setStatus(`generated PNG data URL (${bcRes.format})`);
             } else {
               const modInfo = bcRes.totalModules ? `${bcRes.totalModules} modules` : `${bcRes.width}x${bcRes.height}`;
-              textarea.value = `=== Barcode (${bcRes.format}, ${modInfo}) ===\n\n` + asciiArt + `\n\n=== Payload ===\n` + cleanText;
-              this.setStatus(`Generated Barcode (${bcRes.format})`);
+              textarea.value = `=== barcode (${bcRes.format}, ${modInfo}) ===\n\n` + asciiArt + `\n\n=== payload ===\n` + cleanText;
+              this.setStatus(`generated barcode (${bcRes.format})`);
             }
 
             const svgWrap = document.getElementById('tm-bc-svg-wrap');
@@ -7717,14 +7730,6 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
       }
     },
 
-    grep: {
-      desc: 'alias for filter (search pattern in lines)',
-      usage: 'grep [-v] [-i] [-E] <pattern> [file/text...]',
-      exec(args, stdin) {
-        return commands.filter.exec(args, stdin);
-      }
-    },
-
     sort: {
       desc: 'sort lines of text files or piped input',
       usage: 'sort [-n] [-r] [-l] [-R] [-i] [-k col] [-d delim] [file/text...]',
@@ -8264,9 +8269,17 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
           return out;
         }
 
-        const results = window.TextEngine.unicodemap.searchUnicode(query, 15);
+        // Han definition/pinyin matches need the Unihan dataset, which is loaded on demand.
+        const um = window.TextEngine.unicodemap;
+        const hanPending = !um.unihanBmpCache && typeof um.ensureUnihan === 'function';
+        if (hanPending) um.ensureUnihan(0x4E00).catch(() => { });
+        const hanNote = hanPending
+          ? `<div class="c-dim" style="margin-top:6px;">loading the CJK (Unihan) dictionary in the background. re-run to include Han character matches by meaning or reading.</div>`
+          : '';
+
+        const results = um.searchUnicode(query, 15);
         if (results.length === 0) {
-          return `unicodemap: no matches found for '${escapeHTML(query)}'`;
+          return `unicodemap: no matches found for '${escapeHTML(query)}'` + hanNote;
         }
 
         let out = `<div class="c-accent ansi-bold">Unicode Map Search Results for '${escapeHTML(query)}':</div>`;
@@ -8278,7 +8291,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
           out += `<div><span class="c-accent">${escapeHTML(cpCol)}</span> <span style="font-weight:bold;">${escapeHTML(chCol)}</span> <span class="c-dim">${escapeHTML(catCol)}</span> ${escapeHTML(r.name)}</div>`;
         });
         out += `<div class="c-dim" style="margin-top:6px;">Type 'unicodemap &lt;codepoint&gt;' for full properties or 'unicodemap --ui' for visual grid.</div>`;
-        return out;
+        return out + hanNote;
       }
     },
 
@@ -9264,7 +9277,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
           const nonUiArgs = args.filter(a => a !== '--ui' && a !== '--gui' && a !== '-u');
           const input = extractTextInput(nonUiArgs, stdin);
           textManipWorkbench.open('barcode', input.text || '');
-          return '<span class="c-accent">opened Barcode generator in text manipulation workbench.</span>';
+          return '<span class="c-accent">opened barcode generator in text manipulation workbench.</span>';
         }
 
         let format = 'CODE128';
@@ -9342,7 +9355,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
         const input = extractTextInput(textArgs, stdin);
         if (!input.text && input.isEmpty) {
           return `<div class="tool-result-box">
-<div class="tool-result-header">Barcode Generator (1D, Postal & Stacked PDF417 Barcodes)</div>
+<div class="tool-result-header">barcode generator (1D, postal & stacked PDF417 barcodes)</div>
 <div><span class="c-accent ansi-bold">usage:</span></div>
 <div class="c-dim">  barcode [-f CODE128|EAN13|UPC|POSTNET|PLANET|onecode|rm4scc|kix|mailmark4s|mailmark2d|PDF417|CODE39|ITF14|pharmacode] [-w width] [-h height] [--size 4000] [file/text...]</div>
 <div class="c-dim">  echo "123456789012" | barcode -f EAN13</div>
@@ -9395,7 +9408,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
 <div class="c-dim">  --ascii              : Output ASCII art directly</div>
 <div class="c-dim">  --svg                : Output standalone SVG XML code</div>
 <div class="c-dim">  --dataurl            : Output base64 PNG data URL</div>
-<div class="c-dim">  --ui                 : Launch interactive Barcode workbench UI</div>
+<div class="c-dim">  --ui                 : launch interactive barcode workbench UI</div>
 </div>`;
         }
 
@@ -9441,15 +9454,15 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
         const modInfo = bcRes.totalModules ? `${bcRes.totalModules} modules` : `${bcRes.width}x${bcRes.height}`;
 
         let out = `<div class="tool-result-box" id="${bcId}">
-<div class="tool-result-header">Barcode &bull; ${bcRes.format} (${modInfo})</div>
+<div class="tool-result-header">barcode &bull; ${bcRes.format} (${modInfo})</div>
 <div class="barcode-terminal-display" style="margin: 8px 0; display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
   <div style="background: #000; padding: 6px 10px; border: 1px solid #333; border-radius: 4px; font-family: monospace; line-height: 1; letter-spacing: 0; color: #fff; display: inline-block; overflow-x: auto; max-width: 100%; user-select: all;">
 <pre style="margin:0; font-family:inherit; line-height:1; font-size: 11px;">${escapeHTML(asciiArt)}</pre>
   </div>
   <div style="flex: 1; min-width: 200px; font-size: 0.86rem; line-height: 1.5;">
-    <div><span class="c-dim">Format  :</span> <span class="c-accent">${bcRes.format}</span></div>
-    <div><span class="c-dim">Size    :</span> <span class="c-file">${modInfo}</span></div>
-    <div><span class="c-dim">Payload :</span> <span class="c-user">${escapeHTML(textSnippet)}</span> <span class="c-dim">(${cleanText.length} chars)</span></div>
+    <div><span class="c-dim">format  :</span> <span class="c-accent">${bcRes.format}</span></div>
+    <div><span class="c-dim">size    :</span> <span class="c-file">${modInfo}</span></div>
+    <div><span class="c-dim">payload :</span> <span class="c-user">${escapeHTML(textSnippet)}</span> <span class="c-dim">(${cleanText.length} chars)</span></div>
     <div style="margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap;">
       <button type="button" class="tm-btn" onclick="navigator.clipboard.writeText(decodeURIComponent('${encodeURIComponent(asciiArt)}'))" title="copy ASCII representation">copy ASCII</button>
       <button type="button" class="tm-btn" onclick="navigator.clipboard.writeText(decodeURIComponent('${encodeURIComponent(svgCode)}'))" title="copy SVG XML">copy SVG</button>
@@ -10355,49 +10368,79 @@ Mobile : <span class="c-file">+1 (309) 438-8145</span>`;
 
     grep: {
       desc: 'search for patterns in file contents or piped text',
-      usage: 'grep [-i|-v|-n] <pattern> [file]',
+      usage: 'grep [-i] [-v] [-n] [-c] [-E|-F] <pattern> [file...]',
       exec(args, stdin) {
         let ignoreCase = false;
         let invert = false;
         let showLineNum = false;
-        let pattern = '';
-        let fileName = '';
+        let countOnly = false;
+        let fixed = false;
+        let pattern = null;
+        const fileNames = [];
+        let optionsDone = false;
 
         for (const arg of args) {
-          if (arg.startsWith('-')) {
-            if (arg.includes('i')) ignoreCase = true;
-            if (arg.includes('v')) invert = true;
-            if (arg.includes('n')) showLineNum = true;
-          } else if (!pattern) {
+          if (!optionsDone && arg === '--') {
+            optionsDone = true;
+          } else if (!optionsDone && pattern === null && /^-[a-zA-Z]+$/.test(arg)) {
+            for (const f of arg.slice(1)) {
+              if (f === 'i') ignoreCase = true;
+              else if (f === 'v') invert = true;
+              else if (f === 'n') showLineNum = true;
+              else if (f === 'c') countOnly = true;
+              else if (f === 'F') fixed = true;
+              else if (f === 'E') fixed = false;
+              else return `grep: invalid option -- '${escapeHTML(f)}'\nusage: ${escapeHTML(this.usage)}`;
+            }
+          } else if (pattern === null) {
             pattern = arg;
           } else {
-            fileName = arg;
+            fileNames.push(arg);
           }
         }
 
-        if (!pattern) return `grep: pattern required`;
+        if (pattern === null) return `grep: pattern required\nusage: ${escapeHTML(this.usage)}`;
 
-        let content = stdin;
-        if (fileName) {
-          const resolved = resolvePath(pathStack, fileName);
-          if (!resolved || resolved.node.type !== 'file') return `grep: ${fileName}: no such file`;
-          content = resolved.node.content;
+        let regex;
+        try {
+          const source = fixed ? pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : pattern;
+          regex = new RegExp(source, ignoreCase ? 'i' : '');
+        } catch (err) {
+          return `grep: invalid pattern '${escapeHTML(pattern)}': ${escapeHTML(err.message)}`;
         }
 
-        if (!content) return '';
-
-        const lines = content.split('\n');
-        const regex = new RegExp(pattern, ignoreCase ? 'i' : '');
-        const matched = [];
-
-        lines.forEach((line, idx) => {
-          const match = regex.test(line);
-          if ((match && !invert) || (!match && invert)) {
-            matched.push(showLineNum ? `${idx + 1}:${line}` : line);
+        // Each source: { label, lines, escape }. File content is raw text and must be
+        // escaped for display; piped stdin is already the previous stage's HTML output.
+        const sources = [];
+        if (fileNames.length) {
+          for (const name of fileNames) {
+            const resolved = resolvePath(pathStack, name);
+            if (!resolved || resolved.node.type !== 'file') return `grep: ${escapeHTML(name)}: no such file`;
+            sources.push({ label: name, lines: String(resolved.node.content || '').split('\n'), escape: true });
           }
-        });
+        } else if (stdin !== null && stdin !== undefined) {
+          sources.push({ label: null, lines: String(stdin).split('\n'), escape: false });
+        } else {
+          return `grep: no input (pipe text in or name a file)\nusage: ${escapeHTML(this.usage)}`;
+        }
 
-        return matched.join('\n');
+        const showLabel = sources.length > 1;
+        const out = [];
+        for (const src of sources) {
+          let count = 0;
+          src.lines.forEach((line, idx) => {
+            if (regex.test(line) === invert) return;
+            count++;
+            if (countOnly) return;
+            let text = src.escape ? escapeHTML(line) : line;
+            if (showLineNum) text = `${idx + 1}:${text}`;
+            if (showLabel) text = `${escapeHTML(src.label)}:${text}`;
+            out.push(text);
+          });
+          if (countOnly) out.push(showLabel ? `${escapeHTML(src.label)}:${count}` : String(count));
+        }
+
+        return out.join('\n');
       }
     },
 
@@ -10582,7 +10625,7 @@ Mobile : <span class="c-file">+1 (309) 438-8145</span>`;
 
         if (target === 'barcode' || target === 'bc') {
           textManipWorkbench.open('barcode');
-          return `<span class="c-accent">Opened Barcode Generator in Text Manipulation Workbench.</span>`;
+          return `<span class="c-accent">opened barcode generator in text manipulation workbench.</span>`;
         }
 
         if (target === 'pdf417') {
@@ -10592,7 +10635,7 @@ Mobile : <span class="c-file">+1 (309) 438-8145</span>`;
             fmtSel.value = 'pdf417';
             fmtSel.dispatchEvent(new Event('change'));
           }
-          return `<span class="c-accent">Opened PDF417 Generator in Text Manipulation Workbench.</span>`;
+          return `<span class="c-accent">opened PDF417 generator in text manipulation workbench.</span>`;
         }
 
         if (target === 'longs' || target === 'long-s' || target === 'archaic-s') {
@@ -11073,34 +11116,88 @@ __(@)(@)--------------------------------------(@)(@)__`;
   };
   window.commands = commands;
 
+  // Split a line into words, shell-style: whitespace separates words, and
+  // '...' / "..." group text (quotes are removed, and may join a word, e.g.
+  // --name="a b" -> `--name=a b`). An empty quoted string ("") is an empty arg.
+  // A quote with no matching closing quote is kept as a literal character
+  // (so `echo don't` prints "don't").
   function parseCommandLine(rawInput) {
-    const regex = /[^\s"']+|"([^"]*)"|'([^']*)'/g;
     const tokens = [];
-    let match;
-    while ((match = regex.exec(rawInput)) !== null) {
-      tokens.push(match[1] || match[2] || match[0]);
+    let current = '';
+    let inToken = false;
+    let quote = null;
+    for (let i = 0; i < rawInput.length; i++) {
+      const ch = rawInput[i];
+      if (quote) {
+        if (ch === quote) quote = null;
+        else current += ch;
+      } else if ((ch === '"' || ch === "'") && rawInput.indexOf(ch, i + 1) !== -1) {
+        quote = ch;
+        inToken = true;
+      } else if (/\s/.test(ch)) {
+        if (inToken) {
+          tokens.push(current);
+          current = '';
+          inToken = false;
+        }
+      } else {
+        current += ch;
+        inToken = true;
+      }
     }
+    if (inToken) tokens.push(current);
     return tokens;
   }
 
-  function executePipeline(pipelineString) {
+  // Split a command line into pipe stages and an optional trailing output
+  // redirection, ignoring any '|' or '>' that appears inside quotes.
+  function splitPipeline(line) {
+    const stages = [];
+    let current = '';
+    let quote = null;
     let redirectMode = null;
-    let redirectFile = null;
-    let commandPart = pipelineString;
+    let redirectTarget = '';
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quote) {
+        if (ch === quote) quote = null;
+        current += ch;
+      } else if ((ch === '"' || ch === "'") && line.indexOf(ch, i + 1) !== -1) {
+        quote = ch;
+        current += ch;
+      } else if (ch === '|') {
+        stages.push(current);
+        current = '';
+      } else if (ch === '>') {
+        redirectMode = line[i + 1] === '>' ? '>>' : '>';
+        redirectTarget = line.slice(i + redirectMode.length);
+        break;
+      } else {
+        current += ch;
+      }
+    }
+    stages.push(current);
+    return {
+      stages: stages.map(s => s.trim()).filter(Boolean),
+      redirectMode,
+      redirectTarget
+    };
+  }
 
-    if (pipelineString.includes('>>')) {
-      redirectMode = '>>';
-      const parts = pipelineString.split('>>');
-      commandPart = parts[0];
-      redirectFile = parts[1].trim();
-    } else if (pipelineString.includes('>')) {
-      redirectMode = '>';
-      const parts = pipelineString.split('>');
-      commandPart = parts[0];
-      redirectFile = parts[1].trim();
+  function executePipeline(pipelineString) {
+    const { stages: pipeStages, redirectMode, redirectTarget } = splitPipeline(pipelineString);
+    let redirectFile = null;
+
+    if (redirectMode) {
+      redirectFile = parseCommandLine(redirectTarget)[0];
+      if (!redirectFile) {
+        return `<span class="c-err">rsh: syntax error: missing file name after '${escapeHTML(redirectMode)}'</span>`;
+      }
+      if (redirectFile.includes('/')) {
+        return `<span class="c-err">rsh: ${escapeHTML(redirectFile)}: redirection only supports files in the current directory</span>`;
+      }
     }
 
-    const pipeStages = commandPart.split('|').map(s => s.trim()).filter(Boolean);
     let stageInput = null;
 
     for (let i = 0; i < pipeStages.length; i++) {
