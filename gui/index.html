@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interdisciplinary researcher, translator and developer: historical linguistics, political history and Bengali language technology.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Soaib Islam Antar (syzarn)">
+  <meta property="og:description" content="Interdisciplinary researcher, translator and developer: historical linguistics, political history and Bengali language technology.">
+  <meta property="og:url" content="https://syzarn.github.io/gui/">
+  <meta property="og:image" content="https://syzarn.github.io/files/web-app-manifest-512x512.png">
+  <meta name="twitter:card" content="summary">
+  <title>rsh · gui</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="gui.css">
+  <link rel="icon" type="image/png" href="/files/favicon-96x96.png?v=2.5" sizes="96x96">
+  <link rel="icon" type="image/svg+xml" href="/files/favicon.svg?v=2.5">
+  <link rel="shortcut icon" href="/files/favicon.ico?v=2.5">
+  <link rel="apple-touch-icon" sizes="180x180" href="/files/apple-touch-icon.png?v=2.5">
+  <link rel="manifest" href="/files/site.webmanifest?v=2.5">
+</head>
+
+<body class="theme-matrix font-tx02">
+  <div class="gui">
+    <header class="gui-header">
+      <button type="button" class="gui-btn gui-menu" id="gui-menu" aria-controls="gui-nav" aria-expanded="false">☰ menu</button>
+      <a class="gui-name" id="gui-name" href="#about">syzarn</a>
+      <div class="gui-prefs">
+        <label>theme <select id="gui-theme"></select></label>
+        <label>font <select id="gui-font"></select></label>
+      </div>
+      <a class="gui-btn gui-to-terminal" href="../">[terminal]</a>
+    </header>
+
+    <div class="gui-body">
+      <nav class="gui-nav" id="gui-nav" aria-label="Sections"></nav>
+      <div class="gui-backdrop" id="gui-backdrop"></div>
+      <main class="gui-main" id="gui-main" tabindex="-1">
+        <noscript>This page needs JavaScript. The CV is also available as <a class="term-link" href="../files/cv.pdf">cv.pdf</a>.</noscript>
+      </main>
+    </div>
+
+    <footer class="gui-status">
+      <span id="gui-path">~</span>
+      <a class="term-link" id="gui-cv" href="../files/cv.pdf" download="cv.pdf">download cv.pdf</a>
+    </footer>
+  </div>
+
+  <script src="../js/common.js"></script>
+  <script src="../js/content.js"></script>
+  <script src="gui.js"></script>
+</body>
+
+</html>

@@ -729,6 +729,15 @@ a.term-link:hover {
   border-color: var(--prompt-user);
   color: var(--prompt-user);
 }
+/* the bar is dark by default, which hides the light theme's dark button text */
+body.theme-light #mobile-bar {
+  background-color: #f2f2f2;
+  border-top-color: #dddddd;
+}
+body.theme-light .mob-btn {
+  background-color: #ffffff;
+  border-color: #cccccc;
+}
 .help-container {
   display: flex;
   flex-direction: column;
