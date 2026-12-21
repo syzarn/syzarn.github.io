@@ -64,6 +64,185 @@
     return out;
   }
 
+  const toolbox = window.TextEngine.toolbox;
+  const views = window.TextEngine.workbenchViews;
+  const toolKey = id => id === 'unicode' ? 'inspect' : id;
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderFields(pane, tool) {
+    const controls = element('div', 'tm-control-row tm-tool-fields');
+    const description = element('div', 'tm-tool-description', tool.desc);
+    const result = element('div', 'tm-result');
+    result.id = 'tm-result';
+    result.hidden = true;
+    for (const [key, field] of Object.entries(tool.fields)) {
+      const label = element('label', '', field.label);
+      const input = element(field.choices ? 'select' : field.type === 'textarea' ? 'textarea' : 'input',
+        field.choices ? 'tm-select' : field.type === 'checkbox' ? '' : 'tm-input');
+      input.id = (tool.id === 'inspect' ? 'tm-uni-' : 'tm-' + tool.id + '-') + key;
+      input.name = key;
+      if (field.choices) {
+        for (const choice of field.choices) input.add(new Option(choice.replaceAll('_', ' '), choice));
+      } else if (field.type === 'textarea') {
+        input.rows = 3;
+        label.className = 'tm-second-text';
+      } else input.type = field.type;
+      if (field.type === 'checkbox') input.checked = field.value;
+      else if (field.type !== 'file') input.value = field.value;
+      if (field.type === 'file' && ['glyph','fontinfo'].includes(tool.id)) input.accept = '.ttf,.otf,.woff,.woff2';
+      label.append(input);
+      controls.append(label);
+    }
+    if (tool.fields.file) {
+      const clear = element('button', 'tm-btn', ['fontinfo','glyph'].includes(tool.id) ? 'use sample' : 'use text');
+      clear.type = 'button';
+      clear.onclick = () => {
+        controls.querySelector('[name=file]').value = '';
+        textManipWorkbench.activeRun = null;
+        result.hidden = true;
+      };
+      controls.append(clear);
+    }
+    function sync() {
+      result.hidden = true;
+      if (tool.id === 'inspect') {
+        controls.querySelector('[name=skip]').parentElement.hidden = controls.querySelector('[name=format]').value === 'inspect';
+      }
+      if (tool.id === 'uuid') {
+        controls.querySelector('[name=count]').parentElement.hidden = controls.querySelector('[name=mode]').value !== 'generate';
+      }
+    }
+    controls.oninput = () => {
+      textManipWorkbench.activeRun = null;
+      textManipWorkbench.setStatus('Ready');
+      sync();
+      textManipWorkbench.queuePhonetic();
+    };
+    sync();
+    pane.replaceChildren(controls, description, result);
+    textManipWorkbench.view = views.mount(textManipWorkbench, tool.id, controls);
+    pane.parentElement.scrollTop = 0;
+  }
+
+  // Expand children on demand so large JSON documents don't create thousands of hidden nodes.
+  function jsonBranch(key, value, root = false) {
+    if (value === null || typeof value !== 'object') return element('div', '', key + ' = ' + JSON.stringify(value));
+    const keys = Object.keys(value);
+    const branch = element('details');
+    const kind = Array.isArray(value) ? 'array' : 'object';
+    branch.append(element('summary', '', key + ' · ' + kind + ' (' + keys.length + ')'));
+    const populate = () => {
+      if (branch.childElementCount > 1) return;
+      for (const k of keys) branch.append(jsonBranch(k, value[k]));
+    };
+    branch.ontoggle = () => { if (branch.open) populate(); };
+    if (root) { branch.open = true; populate(); }
+    return branch;
+  }
+
+  function displayResult(wb, outcome) {
+    const panel = document.getElementById('tm-result');
+    const text = typeof outcome === 'string' ? outcome : outcome.text;
+    const bar = element('div', 'tm-result-bar');
+    const body = element('div', 'tm-result-body');
+    bar.append(element('span', '', outcome.summary || 'result'));
+    const copy = element('button', 'tm-btn', 'copy result');
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        wb.setStatus('result copied');
+      } catch { wb.setStatus('Clipboard unavailable. Use result to select and copy.'); }
+    };
+    const use = element('button', 'tm-btn', 'use result');
+    use.onclick = () => {
+      wb.saveHistory();
+      const editor = document.getElementById('tm-textarea');
+      editor.value = text;
+      editor.dispatchEvent(new Event('input'));
+      editor.focus();
+      wb.setStatus('result moved to editor');
+    };
+    bar.append(copy, use);
+    if (outcome.bytes && outcome.kind !== 'hex') {
+      const save = element('button','tm-btn','download cleaned copy');
+      save.classList.add('tm-binary-download');
+      save.onclick = () => views.download(outcome.bytes,outcome.filename);
+      bar.append(save);
+    }
+    if (outcome.kind === 'hex') views.hexEditor(wb,outcome,bar,body);
+    else if (outcome.rows) {
+      const table = element('table');
+      const header = table.createTHead().insertRow();
+      for (const col of outcome.columns) header.append(element('th', '', col));
+      const tbody = table.createTBody();
+      let shown = 0;
+      const more = element('button', 'tm-btn', 'show more');
+      function page() {
+        const end = Math.min(shown + 100, outcome.rows.length);
+        while (shown < end) {
+          const tr = tbody.insertRow();
+          outcome.rows[shown++].forEach((value, i) => {
+            const cell = tr.insertCell();
+            if (outcome.columns[i] === 'Sign') {
+              cell.append(views.signButton(wb,value));
+            } else if (outcome.columns[i] === 'Readings' && value.length > 65 && window.innerWidth <= 768) {
+              const readings = element('details');
+              const list = value.split(', ');
+              readings.append(element('summary','',list.slice(0,5).join(', ')+' …'),element('div','',list.slice(5).join(', ')));
+              cell.append(readings);
+            } else if (wb.activeToolId === 'color' && i === 0) {
+              const swatch = element('span','tm-swatch');
+              swatch.style.backgroundColor = value;
+              cell.append(swatch,value);
+            } else if (outcome.columns[i] === 'Code' && /^U\+[0-9A-F]+$/.test(value)) {
+              const jump = element('button', 'tm-code-link', value);
+              jump.title = 'View in Unicode map';
+              jump.onclick = () => {
+                wb.selectTool('unicodemap');
+                document.getElementById('tm-unimap-goto-input').value = value;
+                document.getElementById('tm-unimap-goto-btn').click();
+              };
+              cell.append(jump);
+            } else {
+              cell.textContent = value;
+              if (outcome.columns[i] === 'Keyword') cell.className = 'c-accent ansi-bold';
+            }
+          });
+        }
+        more.hidden = shown === outcome.rows.length;
+        more.textContent = 'show more (' + shown + ' of ' + outcome.rows.length + ')';
+      }
+      more.onclick = page;
+      page();
+      body.append(table, more);
+    } else if (Object.hasOwn(outcome, 'tree')) {
+      body.append(jsonBranch('$', outcome.tree, true));
+    } else body.append(element('pre', '', text));
+    panel.replaceChildren(bar, body);
+    panel.hidden = false;
+    if (wb.activeToolId !== 'bnphonetic') panel.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  async function runToolbox(wb, tool, text, run) {
+    const opts = {};
+    for (const input of document.querySelectorAll('.tm-tool-fields [name]')) {
+      opts[input.name] = input.type === 'file' ? input.files[0] : input.type === 'checkbox' ? input.checked : input.value;
+    }
+    document.getElementById('tm-result').hidden = true;
+    wb.setStatus('running ' + tool.id + '…');
+    const browsing = tool.id === 'cuneiform' || (tool.id === 'hieroglyph' && opts.mode === 'search');
+    const outcome = await toolbox.run(tool.id, browsing ? '' : text, opts);
+    if (wb.activeRun !== run || (!browsing && document.getElementById('tm-textarea').value !== text)) return;
+    displayResult(wb, outcome);
+    wb.setStatus(tool.id + ' complete');
+  }
+
   const textManipWorkbench = {
     // set by the host page: what opening and closing the workbench mean there
     hooks: { onOpen() { }, onClose() { } },
@@ -118,6 +297,7 @@
                 <span class="tm-sidebar-heading">all tools</span>
                 <button type="button" class="tm-sidebar-collapse-btn" id="tm-sidebar-collapse-btn" title="collapse sidebar" aria-label="Collapse sidebar">◀︎</button>
               </div>
+              <input type="search" class="tm-input" id="tm-tool-search" aria-label="Find tools" placeholder="find a tool…">
               <div class="tm-sidebar-scroll">
                 ${sidebarHtml}
               </div>
@@ -154,7 +334,7 @@
                   <div class="tm-stats-item">lines: <span id="tm-stat-lines">0</span></div>
                   <div class="tm-stats-item">bytes: <span id="tm-stat-bytes">0</span></div>
                 </div>
-                <div id="tm-status-msg" style="color: var(--accent-color);">ready</div>
+                <div id="tm-status-msg" role="status" style="color: var(--accent-color);">ready</div>
               </div>
             </div>
           </div>
@@ -188,6 +368,24 @@
       }
 
       const sidebar = document.getElementById('tm-sidebar');
+      const search = document.getElementById('tm-tool-search');
+      search.oninput = () => {
+        const term = search.value.trim().toLowerCase();
+        let heading;
+        for (const child of sidebar.querySelector('.tm-sidebar-scroll').children) {
+          if (child.classList.contains('tm-cat-title')) {
+            heading = child;
+            heading.hidden = true;
+          } else {
+            const keywords = child.dataset.toolId + ' ' + child.textContent + ' ' + heading.textContent;
+            child.hidden = !keywords.toLowerCase().includes(term);
+            if (!child.hidden) heading.hidden = false;
+          }
+        }
+      };
+      search.onkeydown = e => {
+        if (e.key === 'Enter') sidebar.querySelector('.tm-tool-item:not([hidden])')?.click();
+      };
       if (sidebar) {
         sidebar.addEventListener('click', (e) => {
           const item = e.target.closest('.tm-tool-item');
@@ -203,6 +401,7 @@
         textarea.addEventListener('input', () => {
           this.updateLineCounter();
           this.updateStats();
+          this.queuePhonetic();
         });
         textarea.addEventListener('scroll', () => {
           lineCounter.scrollTop = textarea.scrollTop;
@@ -260,6 +459,14 @@
       if (fileInput) {
         fileInput.addEventListener('change', (e) => {
           const file = e.target.files && e.target.files[0];
+          if (file && toolbox.tools[this.activeToolId]?.fields.file) {
+            const raw = document.getElementById('tm-' + this.activeToolId + '-file');
+            raw.files = fileInput.files;
+            raw.dispatchEvent(new Event('input', { bubbles: true }));
+            fileInput.value = '';
+            this.setStatus('Ready · ' + file.name);
+            return;
+          }
           if (file) {
             const reader = new FileReader();
             reader.onload = (ev) => {
@@ -279,6 +486,12 @@
       const saveBtn = document.getElementById('tm-save-btn');
       if (saveBtn && textarea) {
         saveBtn.addEventListener('click', () => {
+          const binary = document.querySelector('#tm-result:not([hidden]) .tm-binary-download');
+          if (binary) {
+            if (binary.disabled) this.setStatus('Fix invalid hex rows before saving');
+            else binary.click();
+            return;
+          }
           const blob = new Blob([textarea.value], { type: 'text/plain;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
@@ -345,13 +558,18 @@
       if (toolId) {
         this.selectTool(toolId, false);
       }
-      this.setSidebarCollapsed(false);
+      const category = toolbox.tools[toolId]?.category;
+      const narrowTool = ['files & development','historical writing'].includes(category) && window.innerWidth <= 768;
+      this.setSidebarCollapsed(narrowTool || ['ipa','markdown','cuneiform','hieroglyph','hex'].includes(toolId));
       this.updateLineCounter();
       this.updateStats();
-      if (textarea) textarea.focus();
+      if (toolId === 'ipa') this.ipa?.focus();
+      else textarea?.focus();
     },
 
     close() {
+      this.disposeTool();
+      this.activeRun = null;
       if (this.modalEl) {
         this.modalEl.style.display = 'none';
         this.modalEl.setAttribute('aria-hidden', 'true');
@@ -384,7 +602,8 @@
       const el = document.getElementById('tm-status-msg');
       if (el) {
         el.textContent = msg;
-        setTimeout(() => {
+        clearTimeout(this.statusTimer);
+        this.statusTimer = setTimeout(() => {
           if (el.textContent === msg) el.textContent = 'Ready';
         }, 4000);
       }
@@ -415,8 +634,26 @@
       }
     },
 
+    disposeTool() {
+      this.view?.dispose?.();
+      this.view = null;
+      this.ipa?.dispose();
+      this.ipa = null;
+      clearTimeout(this.phoneticTimer);
+    },
+
+    queuePhonetic() {
+      clearTimeout(this.phoneticTimer);
+      if (this.activeToolId !== 'bnphonetic' || !document.getElementById('tm-bnphonetic-live')?.checked) return;
+      this.phoneticTimer = setTimeout(() => this.runActiveTool(), 120);
+    },
+
     selectTool(toolId, autoCollapse = true) {
+      this.disposeTool();
+      if (toolId === 'inspect') toolId = 'unicode';
       this.activeToolId = toolId;
+      this.activeRun = null;
+      this.setStatus('Ready');
       const items = document.querySelectorAll('.tm-tool-item');
       items.forEach(el => {
         if (el.dataset.toolId === toolId) {
@@ -428,10 +665,16 @@
         }
       });
 
+      document.getElementById('tm-run-btn').textContent = '▶︎ run tool';
+      document.getElementById('tm-file-input').accept = ['fontinfo','glyph'].includes(toolId) ? '.ttf,.otf,.woff,.woff2' : '';
       this.renderToolControls(toolId);
       if (this.modalEl) {
         const win = this.modalEl.querySelector('.tm-window');
         if (win) {
+          win.classList.toggle('tm-tool-ipa', toolId === 'ipa');
+          win.classList.toggle('tm-tool-markdown', toolId === 'markdown');
+          win.classList.toggle('tm-tool-browser', ['cuneiform','hieroglyph','hex'].includes(toolId));
+          win.classList.toggle('tm-tool-signs', ['cuneiform','hieroglyph'].includes(toolId));
           win.classList.toggle('tm-tool-unicodemap', toolId === 'unicodemap');
           win.classList.toggle('tm-tool-invoice', toolId === 'invoice' || toolId === 'receipt' || toolId === 'inv');
           win.classList.toggle('tm-tool-prescription', toolId === 'prescription' || toolId === 'rx' || toolId === 'pad' || toolId === 'clinical');
@@ -470,6 +713,9 @@
     },
 
     updateStats() {
+      const result = document.getElementById('tm-result');
+      this.view?.changed?.();
+      if (result && this.activeToolId !== 'cuneiform' && document.getElementById('tm-hieroglyph-mode')?.value !== 'search') result.hidden = true;
       const textarea = document.getElementById('tm-textarea');
       if (!textarea || !window.TextEngine) return;
       const stats = window.TextEngine.count(textarea.value);
@@ -489,6 +735,9 @@
       const pane = document.getElementById('tm-controls-content');
       if (!pane) return;
 
+      const tool = toolbox.tools[toolKey(toolId)];
+      if (toolId === 'ipa') { this.ipa = window.TextEngine.mountIPA(pane, this); return; }
+      if (tool) return renderFields(pane, tool);
       let html = '';
       switch (toolId) {
         case 'count':
@@ -651,11 +900,11 @@
           html = `
             <div class="tm-control-row">
               <span>start:</span>
-              <input type="number" class="tm-input" id="tm-seq-start" value="1" style="width:80px;">
+              <input type="number" class="tm-input" id="tm-seq-start" step="any" value="1" style="width:80px;">
               <span>end:</span>
-              <input type="number" class="tm-input" id="tm-seq-end" value="100" style="width:80px;">
+              <input type="number" class="tm-input" id="tm-seq-end" step="any" value="100" style="width:80px;">
               <span>step:</span>
-              <input type="number" class="tm-input" id="tm-seq-step" value="1" style="width:70px;">
+              <input type="number" class="tm-input" id="tm-seq-step" step="any" placeholder="auto" style="width:70px;">
               <label class="tm-checkbox-label"><input type="checkbox" id="tm-seq-pad"> zero-pad (e.g. 001..100)</label>
             </div>
             <div class="tm-control-row">
@@ -692,7 +941,7 @@
           html = `
             <div class="tm-control-row">
               <span>mode:</span>
-              <label class="tm-radio-label"><input type="radio" name="tm-bin-mode" value="encode" checked> text to 8-bit binary</label>
+              <label class="tm-radio-label"><input type="radio" name="tm-bin-mode" value="encode" checked> text to UTF-8 bytes</label>
               <label class="tm-radio-label"><input type="radio" name="tm-bin-mode" value="decode"> binary to text</label>
               <label class="tm-checkbox-label"><input type="checkbox" id="tm-bin-space" checked> space between bytes</label>
             </div>
@@ -714,7 +963,7 @@
           html = `
             <div class="tm-control-row">
               <span>mode:</span>
-              <label class="tm-radio-label"><input type="radio" name="tm-enc-mode" value="encrypt" checked> encrypt (TEA + base64)</label>
+              <label class="tm-radio-label"><input type="radio" name="tm-enc-mode" value="encrypt" checked> encrypt (AES-GCM)</label>
               <label class="tm-radio-label"><input type="radio" name="tm-enc-mode" value="decrypt"> decrypt</label>
             </div>
             <div class="tm-control-row">
@@ -785,7 +1034,7 @@
           html = `
             <div class="tm-control-row">
               <span>count:</span>
-              <input type="number" class="tm-input" id="tm-rng-count" value="10" min="1" style="width:70px;">
+              <input type="number" class="tm-input" id="tm-rng-count" value="10" min="0" style="width:70px;">
               <span>min:</span>
               <input type="number" class="tm-input" id="tm-rng-min" value="1" style="width:80px;">
               <span>max:</span>
@@ -821,23 +1070,6 @@
               <input type="text" class="tm-input" id="tm-cut-delim" value="," style="width:70px;">
               <span>extract column #:</span>
               <input type="number" class="tm-input" id="tm-cut-col" value="1" min="1" style="width:60px;">
-            </div>
-          `;
-          break;
-        case 'unicode':
-          html = `
-            <div class="tm-control-row">
-              <span>format:</span>
-              <select class="tm-select" id="tm-uni-format">
-                <option value="html_dec">HTML decimal (&#123;)</option>
-                <option value="html_hex">HTML hex (&#x7B;)</option>
-                <option value="utf16_hex">UTF-16 hex (\\u007B)</option>
-                <option value="utf16_dec">UTF-16 decimal</option>
-                <option value="c_source">C/C++ source (\\x7B)</option>
-                <option value="codepoint">code point (U+007B)</option>
-              </select>
-              <span>skip characters:</span>
-              <input type="text" class="tm-input" id="tm-uni-skip" placeholder="characters to not encode" style="width:160px;">
             </div>
           `;
           break;
@@ -3328,6 +3560,7 @@
           const link = document.createElement('link');
           link.id = 'noto-serif-cjk-css';
           link.rel = 'stylesheet';
+          link.dataset.unicodeFont = '';
           link.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;600&family=Noto+Serif+SC:wght@400;600&family=Noto+Serif+TC:wght@400;600&family=Noto+Serif+HK:wght@400;600&family=Noto+Serif+JP:wght@400;600&family=Noto+Naskh+Arabic:wght@400;600&family=Noto+Serif+Armenian:wght@400;600&family=Noto+Serif+Devanagari:wght@400;600&family=Noto+Serif+Bengali:wght@400;600&family=Noto+Serif+Hebrew:wght@400;600&family=Noto+Serif+Georgian:wght@400;600&family=Noto+Serif+Thai:wght@400;600&family=Noto+Serif+Khmer:wght@400;600&family=Noto+Serif+Sinhala:wght@400;600&family=Noto+Serif+Myanmar:wght@400;600&family=Noto+Serif+Lao:wght@400;600&family=Noto+Serif+Ethiopic:wght@400;600&family=Noto+Serif+Tibetan:wght@400;700&family=Noto+Serif+Gurmukhi:wght@400;600&family=Noto+Serif+Gujarati:wght@400;600&family=Noto+Serif+Tamil:wght@400;600&family=Noto+Serif+Telugu:wght@400;600&family=Noto+Serif+Kannada:wght@400;600&family=Noto+Serif+Malayalam:wght@400;600&family=Noto+Serif+Grantha&family=Noto+Serif+Tangut&display=swap';
           document.head.appendChild(link);
         };
@@ -3477,7 +3710,7 @@
           'Musical': 'Noto+Music'
         };
 
-        const loadedNotoFonts = new Set();
+        const loadedNotoFonts = this.loadedNotoFonts ??= new Set();
         const ensureNotoForBlock = (blockName) => {
           if (!blockName) return;
           let fontParam = null;
@@ -3491,6 +3724,7 @@
           loadedNotoFonts.add(fontParam);
           const link = document.createElement('link');
           link.rel = 'stylesheet';
+          link.dataset.unicodeFont = '';
           link.href = 'https://fonts.googleapis.com/css2?family=' + fontParam + '&display=swap';
           document.head.appendChild(link);
         };
@@ -5665,13 +5899,16 @@
       }
     },
 
-    runActiveTool() {
+    async runActiveTool() {
       const textarea = document.getElementById('tm-textarea');
       if (!textarea || !window.TextEngine) return;
       const text = textarea.value;
-      this.saveHistory();
-
+      const run = this.activeRun = Symbol();
       try {
+        const tool = toolbox.tools[toolKey(this.activeToolId)];
+        if (this.ipa) return this.ipa.copy();
+        if (tool) return await runToolbox(this, tool, text, run);
+        this.saveHistory();
         switch (this.activeToolId) {
           case 'invoice':
           case 'receipt':
@@ -5722,6 +5959,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
             const caseSen = document.getElementById('tm-rep-case')?.checked;
             const regex = document.getElementById('tm-rep-regex')?.checked;
             const res = window.TextEngine.findAndReplace(text, find, withVal, { global, caseSensitive: caseSen, regex });
+            if (res.error) throw new Error(res.error);
             textarea.value = res.text;
             this.setStatus(`replaced ${res.matches} occurrence(s)`);
             break;
@@ -5807,7 +6045,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
           case 'seq': {
             const start = document.getElementById('tm-seq-start')?.value || 1;
             const end = document.getElementById('tm-seq-end')?.value || 100;
-            const step = document.getElementById('tm-seq-step')?.value || 1;
+            const step = document.getElementById('tm-seq-step')?.value || undefined;
             const pad = document.getElementById('tm-seq-pad')?.checked;
             const pfx = document.getElementById('tm-seq-pfx')?.value || '';
             const sfx = document.getElementById('tm-seq-sfx')?.value || '';
@@ -5842,17 +6080,16 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
           case 'encrypt': {
             const mode = document.querySelector('input[name="tm-enc-mode"]:checked')?.value || 'encrypt';
             const pass = document.getElementById('tm-enc-pass')?.value || '';
-            if (!pass) {
-              alert('Please specify an encryption password');
-              return;
-            }
-            if (mode === 'encrypt') {
-              textarea.value = window.TextEngine.encryptTEA(text, pass);
-              this.setStatus('text encrypted with TEA');
-            } else {
-              textarea.value = window.TextEngine.decryptTEA(text, pass);
-              this.setStatus('text decrypted');
-            }
+            if (!pass) throw new Error('Password required');
+            this.setStatus(mode === 'encrypt' ? 'encrypting…' : 'decrypting…');
+            const result = mode === 'encrypt'
+              ? await window.TextEngine.encrypt(text, pass)
+              : await window.TextEngine.decrypt(text, pass);
+            if (this.activeRun !== run) return;
+            if (text !== textarea.value) return this.setStatus('Input changed. Run again.');
+            textarea.value = result;
+            this.setStatus(mode === 'encrypt' ? 'text encrypted with AES-GCM'
+              : text.trim().startsWith('v1:') ? 'text decrypted' : 'Legacy TEA: password cannot be verified');
             break;
           }
           case 'rev': {
@@ -5862,7 +6099,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
             break;
           }
           case 'rot13': {
-            const shift = parseInt(document.getElementById('tm-rot-shift')?.value || 13, 10);
+            const shift = document.getElementById('tm-rot-shift')?.value ?? 13;
             textarea.value = window.TextEngine.rot13(text, shift);
             this.setStatus(`caesar cipher (shift ${shift}) applied`);
             break;
@@ -5925,13 +6162,6 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
             const col = document.getElementById('tm-cut-col')?.value || 1;
             textarea.value = window.TextEngine.extractColumn(text, delim, col);
             this.setStatus(`extracted column ${col}`);
-            break;
-          }
-          case 'unicode': {
-            const format = document.getElementById('tm-uni-format')?.value || 'html_dec';
-            const skip = document.getElementById('tm-uni-skip')?.value || '';
-            textarea.value = window.TextEngine.unicodeConvert(text, format, { skipChars: skip });
-            this.setStatus(`converted to Unicode (${format})`);
             break;
           }
           case 'url': {
@@ -6043,7 +6273,6 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
             const diff = window.TextEngine.diffMaps(text, map2Input);
             if (diff.isError) {
               this.setStatus(diff.error);
-              textarea.value = diff.textReport;
             } else {
               if (diff.identical) {
                 this.setStatus('maps are identical (0 differences)');
@@ -6242,7 +6471,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
         this.updateLineCounter();
         this.updateStats();
       } catch (err) {
-        alert('error running tool: ' + err.message);
+        if (this.activeRun === run) this.setStatus(this.activeToolId + ' error: ' + err.message);
       }
     }
   };

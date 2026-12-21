@@ -299,6 +299,61 @@ You can run them directly as shell commands, pipe them together,
 or launch the interactive visual workbench with 'textmanip ui'.
 
 Quick Commands:
+• inspect     : Graphemes, code points, scripts, encodings and Unicode properties
+• normalize   : Unicode NFC, NFD, NFKC and NFKD
+• invisible   : Report, reveal or remove hidden characters
+• numerals    : Convert numeral systems and Roman numerals
+• base        : Convert signed integers between bases 2–36
+• timestamp   : Unix timestamps, ISO dates and time zones
+• json        : Format, minify, validate and explore JSON
+• csv         : Convert CSV, TSV, JSON and HTML tables
+• regex       : Test patterns and display captures
+• hash        : SHA-256, SHA-384 and SHA-512 checksums
+• uuid        : Generate and inspect UUIDs
+• jukto       : Inspect, split or compose Bengali conjuncts
+• ngram       : Count overlapping word and character sequences
+• kwic        : View keywords in context
+• similarity  : Compare text using edit distance, Jaccard and cosine similarity
+• confusable  : Find mixed scripts and Unicode lookalikes
+• script      : Count characters by writing system
+• bidi        : Inspect directional controls and visual order
+• mojibake    : Detect or repair misread UTF-8 sequences
+• collate     : Sort lines by locale
+• ipa         : Explore IPA symbols, bilingual labels and recordings
+• fontinfo    : Inspect font metadata and OpenType features
+• glyph       : Check font coverage by character or Unicode block
+• banglanum   : Spell numbers in Bengali
+• currency    : Write taka and paisa in Bengali or English
+• bnclean     : Clean Bengali punctuation and spacing
+• bnroman     : Romanize Bengali spelling
+• bnphonetic  : Type Bengali with Avro Phonetic
+• bnsort      : Sort lines in Bengali dictionary order
+• bnmeter     : Estimate syllable and metre counts
+• corpus      : Profile vocabulary and word frequencies
+• align       : Pair parallel texts by line or sentence length
+• citation    : Format a single-author book citation
+• footnote    : Extract, convert and renumber notes
+• cleanocr    : Repair OCR line wraps and ligatures
+• chronology  : Calculate intervals across BCE and CE
+• calendar    : Convert Gregorian, Julian, Bengali and Hijri dates
+• translit    : Transliterate between scripts
+• hex         : Inspect and edit binary files
+• filetype    : Identify signatures and MIME types
+• metadata    : Inspect metadata or save a cleaned copy
+• escape      : Escape and unescape HTML, XML, JavaScript and JSON strings
+• markdown    : Edit Markdown with a live preview
+• yaml        : Convert YAML, TOML and JSON
+• color       : Convert colors, build palettes and check contrast
+• cron        : Build a schedule and preview upcoming runs
+• table       : Convert Markdown, HTML, LaTeX and CSV tables
+• abjad       : Sum Arabic letter values
+• gematria    : Sum Hebrew letter values
+• isopsephy   : Sum Greek letter values
+• chronogram  : Read inscription dates from numeral letters
+• cuneiform   : Search signs and readings
+• hieroglyph  : Browse Gardiner signs and compose hieroglyphs
+• runic       : Transliterate Elder Futhark
+• palaeo      : Apply or expand historical ligatures
 • count       : Character, word, sentence, line & frequency analysis
 • replace     : Find and replace with regex / literal support
 • case        : Letter case converter (upper, lower, title, camel, snake, etc.)
@@ -316,7 +371,7 @@ Quick Commands:
 • nl          : Number each line
 • binary      : 8-bit binary text encoder / decoder
 • disemvowel  : Remove vowels and lookup word roots
-• encrypt     : TEA 128-bit encryption / decryption
+• encrypt     : AES-GCM encryption / decryption
 • rev         : Reverse characters, words, letters, or upside-down text
 • rot13       : ROT13 and Caesar cipher
 • scramble    : Scramble and descramble words
@@ -339,8 +394,8 @@ Quick Commands:
 • caesar -n 7 [text]               : Caesar shift cipher (shift N)
 • binary -e "Hello"                : Text to 8-bit binary
 • binary -d "01001000 01101001"    : Binary to text
-• encrypt -p secret "My Data"      : TEA 128-bit Base64 encryption
-• decrypt -p secret "<ciphertext>" : TEA decryption
+• encrypt -p secret "My Data"      : AES-GCM encryption
+• decrypt -p secret "<ciphertext>" : AES-GCM or legacy TEA decryption
 • disemvowel "Hello World"         : Strip vowels
 • scramble "Computer Science"      : Internal word letter scrambler`
             },
@@ -819,7 +874,7 @@ Volume  : ${vol}%`;
     const flags = [];
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
-      if (a.startsWith('-')) {
+      if (!options.literal && a.startsWith('-')) {
         flags.push(a);
       } else {
         positional.push(a);
@@ -1138,6 +1193,10 @@ Volume  : ${vol}%`;
       usage: 'count [-c|-w|-s|-l|-b|--freq] [-q query] [file/text...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'count: text engine not loaded';
+        const qIdx = args.indexOf('-q');
+        const query = qIdx === -1 ? '' : args[qIdx + 1];
+        if (query === undefined) throw new Error('Missing query');
+        if (qIdx !== -1) args = args.filter((_, i) => i !== qIdx && i !== qIdx + 1);
         const input = extractTextInput(args, stdin);
         if (!input.text && input.isEmpty) return 'count: missing input text or file';
 
@@ -1146,10 +1205,6 @@ Volume  : ${vol}%`;
         const skipHtml = flags.includes('--skip-html');
         const freq = flags.includes('--freq') || flags.includes('-f');
         const caseSen = flags.includes('-i') ? false : true;
-
-        let query = '';
-        const qIdx = args.indexOf('-q');
-        if (qIdx !== -1 && args[qIdx + 1]) query = args[qIdx + 1];
 
         const stats = window.TextEngine.count(input.text, { noSpaces, skipHtml, frequency: freq, query, caseSensitive: caseSen });
 
@@ -1213,7 +1268,7 @@ Volume  : ${vol}%`;
         const global = !flags.includes('-1');
 
         const res = window.TextEngine.findAndReplace(input, find, replaceWith, { regex: isRegex, caseSensitive, global });
-        if (res.error) return `replace: error: ${escapeHTML(res.error)}`;
+        if (res.error) throw new Error(res.error);
         return res.text;
       }
     },
@@ -1392,7 +1447,7 @@ Volume  : ${vol}%`;
 
     wrap: {
       desc: 'word wrap or manipulate line breaks in text',
-      usage: 'wrap [--remove [-r replace]] [--width N] [--word] [--before text] [--after text] [file/text...]',
+      usage: 'wrap [--remove [-r replace]] [--width N] [--word|--no-word] [--before text] [--after text] [file/text...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'wrap: text engine not loaded';
         const flags = args.filter(a => a.startsWith('-'));
@@ -1406,7 +1461,7 @@ Volume  : ${vol}%`;
         for (let i = 0; i < args.length; i++) {
           const a = args[i];
           if (a === '--width' || a === '-w') {
-            if (args[i + 1]) { width = parseInt(args[i + 1], 10); i++; }
+            width = args[++i] ?? '';
           } else if (a === '--remove' || a === '-r') {
             action = 'remove';
             if (args[i + 1] && !args[i + 1].startsWith('-')) { replaceWith = args[i + 1]; i++; }
@@ -1597,66 +1652,54 @@ Volume  : ${vol}%`;
 
     seq: {
       desc: 'print a sequence of numbers',
-      usage: 'seq <start> <end> [step] [--pad] [-p prefix] [-s suffix] [-d delim]',
+      usage: 'seq [start] <end> [step] [-w|--pad] [-p prefix] [-s suffix] [-d delim]',
       exec(args) {
-        if (!window.TextEngine) return 'seq: text engine not loaded';
-        if (args.length === 0) return 'seq: missing operand (e.g. seq 1 100)';
-
-        const flags = args.filter(a => a.startsWith('-'));
-        const nonFlags = args.filter(a => !a.startsWith('-'));
-
-        let start = 1, end = 10, step = 1;
-        if (nonFlags.length === 1) {
-          end = parseInt(nonFlags[0], 10);
-        } else if (nonFlags.length === 2) {
-          start = parseInt(nonFlags[0], 10);
-          end = parseInt(nonFlags[1], 10);
-        } else if (nonFlags.length >= 3) {
-          start = parseInt(nonFlags[0], 10);
-          step = parseInt(nonFlags[1], 10);
-          end = parseInt(nonFlags[2], 10);
-        }
-
-        let pfx = '', sfx = '', delim = '\n';
+        const numbers = [];
+        const options = {};
+        const keys = { '-p': 'prefix', '-s': 'suffix', '-d': 'delimiter' };
         for (let i = 0; i < args.length; i++) {
-          if (args[i] === '-p' && args[i + 1]) { pfx = args[i + 1]; i++; }
-          else if (args[i] === '-s' && args[i + 1]) { sfx = args[i + 1]; i++; }
-          else if (args[i] === '-d' && args[i + 1]) { delim = args[i + 1].replace(/\\n/g, '\n').replace(/\\t/g, '\t'); i++; }
+          const arg = args[i];
+          if (arg === '-w' || arg === '--pad') options.pad = true;
+          else if (Object.hasOwn(keys, arg)) {
+            const value = args[++i];
+            if (value === undefined) throw new Error('Missing value for ' + arg);
+            options[keys[arg]] = arg === '-d' ? value.replace(/\\n/g, '\n').replace(/\\t/g, '\t') : value;
+          } else numbers.push(arg);
         }
-
-        const pad = flags.includes('--pad') || flags.includes('-w');
-        return window.TextEngine.generateNumbers(start, end, { step, pad, prefix: pfx, suffix: sfx, delimiter: delim });
+        if (!numbers.length || numbers.length > 3) throw new Error(this.usage);
+        if (numbers.length === 1) numbers.unshift(1);
+        const [start, end, step] = numbers;
+        return window.TextEngine.generateNumbers(start, end, { ...options, step });
       }
     },
 
     nl: {
       desc: 'number lines of files or piped input',
-      usage: 'nl [-w width] [-p prefix] [-s suffix] [-r] [--start N] [file/text...]',
+      usage: 'nl [-w width|--pad] [-p prefix] [-s suffix] [-r] [--start N] [file/text...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'nl: text engine not loaded';
-        const flags = args.filter(a => a.startsWith('-'));
-        let start = 1, pfx = '', sfx = '. ', pos = 'left', pad = false;
+        const options = {};
         const textArgs = [];
-
+        const keys = { '--start': 'start', '-p': 'prefix', '-s': 'suffix', '-w': 'width' };
         for (let i = 0; i < args.length; i++) {
-          if (args[i] === '--start' && args[i + 1]) { start = parseInt(args[i + 1], 10); i++; }
-          else if (args[i] === '-p' && args[i + 1]) { pfx = args[i + 1]; i++; }
-          else if (args[i] === '-s' && args[i + 1]) { sfx = args[i + 1]; i++; }
-          else if (!args[i].startsWith('-')) { textArgs.push(args[i]); }
+          const arg = args[i];
+          if (Object.hasOwn(keys, arg)) {
+            if (args[++i] === undefined) throw new Error('Missing value for ' + arg);
+            options[keys[arg]] = args[i];
+          } else if (arg === '-r') options.position = 'right';
+          else if (arg === '--pad') options.pad = true;
+          else textArgs.push(arg);
         }
-
-        if (flags.includes('-r')) pos = 'right';
-        if (flags.includes('-w') || flags.includes('--pad')) pad = true;
 
         const input = extractTextInput(textArgs, stdin);
         if (!input.text && input.isEmpty) return 'nl: missing input text or file';
 
-        return window.TextEngine.numberLines(input.text, { start, position: pos, pad, prefix: pfx, suffix: sfx });
+        return window.TextEngine.numberLines(input.text, options);
       }
     },
 
     binary: {
-      desc: 'convert text to 8-bit binary or binary back to text',
+      desc: 'convert text to binary UTF-8 bytes or binary back to text',
       usage: 'binary [-e|-d] [--no-spaces] [file/text...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'binary: text engine not loaded';
@@ -1712,7 +1755,7 @@ Volume  : ${vol}%`;
     },
 
     encrypt: {
-      desc: 'encrypt text using Tiny Encryption Algorithm (TEA) and Base64',
+      desc: 'encrypt text with AES-GCM',
       usage: 'encrypt -p <password> [file/text...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'encrypt: text engine not loaded';
@@ -1727,16 +1770,12 @@ Volume  : ${vol}%`;
         const input = extractTextInput(textArgs, stdin);
         if (!input.text && input.isEmpty) return 'encrypt: missing input text or file';
 
-        try {
-          return window.TextEngine.encryptTEA(input.text, pass);
-        } catch (err) {
-          return `encrypt: error: ${escapeHTML(err.message)}`;
-        }
+        return window.TextEngine.encrypt(input.text, pass);
       }
     },
 
     decrypt: {
-      desc: 'decrypt TEA ciphertext with password',
+      desc: 'decrypt AES-GCM or legacy TEA ciphertext (legacy passwords cannot be verified)',
       usage: 'decrypt -p <password> [file/ciphertext...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'decrypt: text engine not loaded';
@@ -1751,11 +1790,10 @@ Volume  : ${vol}%`;
         const input = extractTextInput(textArgs, stdin);
         if (!input.text && input.isEmpty) return 'decrypt: missing ciphertext input or file';
 
-        try {
-          return window.TextEngine.decryptTEA(input.text, pass);
-        } catch (err) {
-          return `decrypt: error: ${escapeHTML(err.message)}`;
+        if (!input.text.trim().startsWith('v1:')) {
+          printOutput('Legacy TEA: the password cannot be verified.');
         }
+        return window.TextEngine.decrypt(input.text, pass);
       }
     },
 
@@ -1808,12 +1846,9 @@ Volume  : ${vol}%`;
 
     rot13: {
       desc: 'encode or decode text using ROT13 cipher',
-      usage: 'rot13 [file/text...]',
+      usage: 'rot13 [-n shift] [file/text...]',
       exec(args, stdin) {
-        if (!window.TextEngine) return 'rot13: text engine not loaded';
-        const input = extractTextInput(args, stdin);
-        if (!input.text && input.isEmpty) return 'rot13: missing input text or file';
-        return window.TextEngine.rot13(input.text, 13);
+        return commands.caesar.exec(args, stdin);
       }
     },
 
@@ -1825,9 +1860,9 @@ Volume  : ${vol}%`;
         let shift = 13;
         const textArgs = [];
         for (let i = 0; i < args.length; i++) {
-          if ((args[i] === '-n' || args[i] === '-s') && args[i + 1]) {
-            shift = parseInt(args[i + 1], 10);
-            i++;
+          if (args[i] === '-n' || args[i] === '-s') {
+            if (args[++i] === undefined) throw new Error('Missing shift');
+            shift = args[i];
           } else if (!args[i].startsWith('-')) {
             textArgs.push(args[i]);
           }
@@ -1872,7 +1907,7 @@ Volume  : ${vol}%`;
         const items = [];
 
         for (let i = 0; i < args.length; i++) {
-          if (args[i] === '-k' && args[i + 1]) { k = parseInt(args[i + 1], 10); i++; }
+          if (args[i] === '-k' && args[i + 1]) { k = args[i + 1]; i++; }
           else if (args[i] === '--repeat' || args[i] === '-r') { repeat = true; }
           else if (args[i] === '-d' && args[i + 1] !== undefined) { delim = args[i + 1]; i++; }
           else if (args[i] === '-j' && args[i + 1] !== undefined) { joinSets = args[i + 1].replace(/\\n/g, '\n'); i++; }
@@ -1934,9 +1969,9 @@ Volume  : ${vol}%`;
         if (!window.TextEngine) return 'rng: text engine not loaded';
         let count = 10, min = 1, max = 1000, pad = false, delim = '\n';
         for (let i = 0; i < args.length; i++) {
-          if (args[i] === '-n' && args[i + 1]) { count = parseInt(args[i + 1], 10); i++; }
-          else if (args[i] === '-min' && args[i + 1]) { min = parseInt(args[i + 1], 10); i++; }
-          else if (args[i] === '-max' && args[i + 1]) { max = parseInt(args[i + 1], 10); i++; }
+          if (args[i] === '-n') { count = args[++i] ?? ''; }
+          else if (args[i] === '-min') { min = args[++i] ?? ''; }
+          else if (args[i] === '-max') { max = args[++i] ?? ''; }
           else if (args[i] === '--pad' || args[i] === '-w') { pad = true; }
           else if (args[i] === '-d' && args[i + 1] !== undefined) { delim = args[i + 1].replace(/\\n/g, '\n').replace(/\\t/g, '\t'); i++; }
         }
@@ -2192,19 +2227,12 @@ Volume  : ${vol}%`;
         const textArgs = [];
         for (let i = 0; i < args.length; i++) {
           if ((args[i] === '-e' || args[i] === '--encoding') && args[i + 1]) { encoding = args[i + 1]; i++; }
-          else if (args[i] !== '-d' && args[i] !== '--decode' && !args[i].startsWith('-')) { textArgs.push(args[i]); }
+          else if (args[i] !== '-d' && args[i] !== '--decode') { textArgs.push(args[i]); }
         }
-        const input = extractTextInput(textArgs, stdin);
+        const input = extractTextInput(textArgs, stdin, { literal: true });
         if (!input.text && input.isEmpty) return 'base64: missing input text or file';
-        try {
-          if (isDecode) {
-            return window.TextEngine.base64Decode(input.text, { encoding });
-          } else {
-            return window.TextEngine.base64Encode(input.text, { encoding });
-          }
-        } catch (err) {
-          return `base64: error: ${escapeHTML(err.message)}`;
-        }
+        return isDecode ? window.TextEngine.base64Decode(input.text, { encoding })
+          : window.TextEngine.base64Encode(input.text, { encoding });
       }
     },
 
@@ -2267,11 +2295,7 @@ Volume  : ${vol}%`;
 
         const input = extractTextInput(textArgs, stdin);
         if (!input.text && input.isEmpty) return 'iconv: missing input text or file (use -l or --list to view supported encodings)';
-        try {
-          return window.TextEngine.convertEncoding(input.text, to, from, { format });
-        } catch (err) {
-          return `iconv: error: ${escapeHTML(err.message)}`;
-        }
+        return window.TextEngine.convertEncoding(input.text, to, from, { format });
       }
     },
 
@@ -2323,9 +2347,11 @@ Volume  : ${vol}%`;
     },
     punycode: {
       desc: 'encode or decode strings and domain names to/from Punycode (RFC 3492/5891)',
-      usage: 'punycode [-e|-d|-a|-u|--ucs2] [file/text...]',
+      usage: 'punycode [encode|decode|-e|-d|-a|-u|--ucs2] [file/text...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'punycode: text engine not loaded';
+        const action = ['encode', 'decode'].includes(args[0]) ? args[0] : null;
+        if (action) args = args.slice(1);
         const flags = args.filter(a => a.startsWith('-'));
         const textArgs = args.filter(a => !a.startsWith('-'));
         const input = extractTextInput(textArgs, stdin);
@@ -2344,8 +2370,14 @@ Volume  : ${vol}%`;
           }
         }
 
-        if (flags.includes('-d') || flags.includes('--decode') || flags.includes('-u') || flags.includes('--unicode')) {
-          return window.TextEngine.punycodeDecode(input.text);
+        if (action === 'decode' || flags.includes('-d') || flags.includes('--decode')) {
+          return window.TextEngine.punycodeDecode(input.text, { mode: 'raw' });
+        }
+        if (action === 'encode' || flags.includes('-e') || flags.includes('--encode')) {
+          return window.TextEngine.punycodeEncode(input.text, { mode: 'raw' });
+        }
+        if (flags.includes('-u') || flags.includes('--unicode')) {
+          return window.TextEngine.punycodeDecode(input.text, { mode: 'domain' });
         }
 
         if (flags.includes('-a') || flags.includes('--ascii') || flags.includes('--domain') || flags.includes('--idn')) {
@@ -3344,6 +3376,14 @@ Volume  : ${vol}%`;
           'text manipulation & utilities': ['textmanip', 'tm', 'count', 'replace', 'sed', 'case', 'unaccent', 'trim', 'prefix', 'suffix', 'wrap', 'join', 'uniq', 'compact', 'filter', 'grep', 'sort', 'seq', 'nl', 'diff', 'wdiff', 'mapdiff'],
           'linguistics & encoding': ['unicodemap', 'unimap', 'bijoy', 'ansi2uni', 'uni2ansi', 'mjcdi', 'longs', 'url', 'urlencode', 'urldecode', 'base64', 'b64', 'iconv', 'detect-encoding', 'zenkaku', 'hankaku', 'kana', 'punycode', 'idn'],
           'crypto & obfuscation': ['encrypt', 'decrypt', 'rot13', 'caesar', 'binary', 'disemvowel', 'rev', 'flip', 'scramble', 'comb', 'perm', 'rng', 'randstr', 'shuffle', 'cut', 'unicode', 'decayfmt'],
+          'inspection & conversion': ['inspect', 'normalize', 'invisible', 'numerals', 'base', 'timestamp', 'jukto'],
+          'developer & data': ['json', 'csv', 'regex', 'hash', 'uuid'],
+          'corpus analysis': ['ngram', 'kwic', 'similarity', 'corpus', 'align'],
+          'scripts & typography': ['confusable', 'script', 'bidi', 'mojibake', 'collate', 'ipa', 'fontinfo', 'glyph', 'translit'],
+          'বাংলা · bangla': ['banglanum', 'currency', 'bnclean', 'bnroman', 'bnphonetic', 'bnsort', 'bnmeter'],
+          'research & publishing': ['citation', 'footnote', 'cleanocr', 'chronology', 'calendar'],
+          'files & development': ['hex', 'filetype', 'metadata', 'escape', 'markdown', 'yaml', 'color', 'cron', 'table'],
+          'historical writing': ['abjad', 'gematria', 'isopsephy', 'chronogram', 'cuneiform', 'hieroglyph', 'runic', 'palaeo'],
           'customization & misc.': ['gui', 'theme', 'font', 'music', 'matrix', 'snake', 'cowsay', 'fortune', 'sl', 'figlet', 'clear', 'history', 'reset', 'exit']
         };
 
@@ -4297,6 +4337,11 @@ Volume  : ${vol}%`;
           return `<span class="c-accent">opened text manipulation workbench.</span>`;
         }
 
+        if (Object.hasOwn(window.TextEngine.toolbox.tools, target) || target === 'unicode') {
+          textManipWorkbench.open(target);
+          return 'Opened ' + target + ' in the workbench.';
+        }
+
         if (target === 'unicodemap' || target === 'unimap' || target === 'charmap') {
           textManipWorkbench.open('unicodemap');
           return `<span class="c-accent">opened Unicode character map (unimap) in text manipulation workbench.</span>`;
@@ -4902,6 +4947,30 @@ __(@)(@)--------------------------------------(@)(@)__`;
       }
     }
   };
+  const toolbox = window.TextEngine.toolbox;
+  for (const tool of Object.values(toolbox.tools)) {
+    commands[tool.id] = {
+      desc: tool.desc,
+      usage: tool.cli + '  or  ' + tool.id + ' --ui',
+      exec(args, stdin) {
+        if (args[0] === '--ui' || (['ipa','hex','filetype','metadata','markdown','cuneiform','hieroglyph'].includes(tool.id) && !args.length && stdin == null)) {
+          textManipWorkbench.open(tool.id, stdin ?? args.slice(1).join(' '));
+          return 'Opened ' + tool.id + ' in the workbench.';
+        }
+        const read = values => extractTextInput(values, null, { literal: true }).text;
+        const { text, opts } = toolbox.parse(tool.id, args, stdin, read);
+        const result = toolbox.run(tool.id, text, opts);
+        const output = value => {
+          if (tool.id === 'metadata' && value.bytes) {
+            // Terminal pipes carry text. Supply the edited file as hex, consumable by --format hex.
+            return Array.from(value.bytes, b => b.toString(16).padStart(2, '0')).join('');
+          }
+          return typeof value === 'string' ? value : value.text;
+        };
+        return result instanceof Promise ? result.then(output) : output(result);
+      }
+    };
+  }
   window.commands = commands;
 
   // Split a line into words, shell-style: whitespace separates words, and
@@ -4972,7 +5041,7 @@ __(@)(@)--------------------------------------(@)(@)__`;
     };
   }
 
-  function executePipeline(pipelineString) {
+  function executePipeline(pipelineString, render = false) {
     const { stages: pipeStages, redirectMode, redirectTarget } = splitPipeline(pipelineString);
     let redirectFile = null;
 
@@ -4986,49 +5055,68 @@ __(@)(@)--------------------------------------(@)(@)__`;
       }
     }
 
-    let stageInput = null;
+    let plainText = false;
+    // Resume the pipeline when an asynchronous tool finishes.
+    function runStages(start, stageInput) {
+      for (let i = start; i < pipeStages.length; i++) {
+        const stageStr = pipeStages[i];
+        const tokens = parseCommandLine(stageStr);
+        if (tokens.length === 0) continue;
 
-    for (let i = 0; i < pipeStages.length; i++) {
-      const stageStr = pipeStages[i];
-      const tokens = parseCommandLine(stageStr);
-      if (tokens.length === 0) continue;
+        const cmdName = tokens[0].toLowerCase();
+        const args = tokens.slice(1);
 
-      const cmdName = tokens[0].toLowerCase();
-      const args = tokens.slice(1);
-
-      const cmdObj = commands[cmdName];
-      if (!cmdObj) {
-        return `<span class="c-err">${escapeHTML(cmdName)}: command not found. type 'help' for commands.</span>`;
-      }
-
-      try {
-        stageInput = cmdObj.exec(args, stageInput);
-      } catch (err) {
-        console.error(err);
-        return `<span class="c-err">${escapeHTML(cmdName)}: execution error: ${escapeHTML(err.message)}</span>`;
-      }
-    }
-
-    if (redirectFile && stageInput !== null && stageInput !== undefined) {
-      const currentDir = resolvePath(pathStack, '.');
-      if (currentDir && currentDir.node.type === 'folder') {
-        const plainOutput = String(stageInput).replace(/<[^>]*>/g, '');
-        if (redirectMode === '>>' && currentDir.node.contents[redirectFile]) {
-          currentDir.node.contents[redirectFile].content += '\n' + plainOutput;
-        } else {
-          currentDir.node.contents[redirectFile] = {
-            type: 'file',
-            content: plainOutput
-          };
+        const cmdObj = commands[cmdName];
+        if (!cmdObj) {
+          return `<span class="c-err">${escapeHTML(cmdName)}: command not found. type 'help' for commands.</span>`;
         }
-        return '';
-      }
-    }
 
-    return stageInput;
+        try {
+          const toolName = ['tools', 'textmanip', 'text-tools', 'tm'].includes(cmdName) ? args[0]?.toLowerCase() : cmdName;
+          plainText = Object.hasOwn(toolbox.tools, toolName) || ['unicode', 'decrypt', 'binary', 'bin', 'base64', 'b64', 'iconv', 'seq', 'nl',
+            'replace', 'wrap', 'rot13', 'caesar', 'punycode'].includes(cmdName);
+          stageInput = cmdObj.exec(args, stageInput);
+          if (stageInput instanceof Promise) {
+            return stageInput.then(value => runStages(i + 1, value), err =>
+              '<span class="c-err">' + escapeHTML(cmdName + ': ' + err.message) + '</span>');
+          }
+        } catch (err) {
+          console.error(err);
+          return `<span class="c-err">${escapeHTML(cmdName)}: execution error: ${escapeHTML(err.message)}</span>`;
+        }
+      }
+
+      if (redirectFile && stageInput !== null && stageInput !== undefined) {
+        const currentDir = resolvePath(pathStack, '.');
+        if (currentDir && currentDir.node.type === 'folder') {
+          const plainOutput = plainText ? String(stageInput) : String(stageInput).replace(/<[^>]*>/g, '');
+          if (redirectMode === '>>' && currentDir.node.contents[redirectFile]) {
+            currentDir.node.contents[redirectFile].content += '\n' + plainOutput;
+          } else {
+            currentDir.node.contents[redirectFile] = {
+              type: 'file',
+              content: plainOutput
+            };
+          }
+          return '';
+        }
+      }
+
+      return render && plainText ? escapeHTML(stageInput) : stageInput;
+    }
+    return runStages(0, null);
   }
   window.executePipeline = executePipeline;
   window.executeCommandLine = executePipeline;
+
+  function showCommandOutput(command) {
+    const display = output => {
+      if (output != null && String(output).trim()) printOutput(output, true);
+    };
+    const result = executePipeline(command, true);
+    if (result instanceof Promise) result.then(display);
+    else display(result);
+  }
 
   function updateInputDisplay() {
     cliText.textContent = currentInputBuffer;
@@ -5181,21 +5269,18 @@ __(@)(@)--------------------------------------(@)(@)__`;
     if (e.key === 'Enter') {
       e.preventDefault();
       const rawCmd = currentInputBuffer.trim();
-
-      printCommandLine(currentInputBuffer);
+      const passwordCommand = /(?:^|\|)\s*(?:encrypt|decrypt)\s/i.test(rawCmd);
+      printCommandLine(passwordCommand ? '[password command]' : currentInputBuffer);
 
       if (rawCmd) {
-        commandHistory.push(rawCmd);
+        if (!passwordCommand) commandHistory.push(rawCmd);
         if (commandHistory.length > 200) commandHistory.shift();
         try {
           localStorage.setItem('syzarn_history', JSON.stringify(commandHistory));
         } catch (err) { }
         historyIndex = -1;
 
-        const output = executePipeline(rawCmd);
-        if (output !== undefined && output !== null && String(output).trim() !== '') {
-          printOutput(output, true);
-        }
+        showCommandOutput(rawCmd);
       }
 
       currentInputBuffer = '';
@@ -5278,10 +5363,7 @@ __(@)(@)--------------------------------------(@)(@)__`;
         currentInputBuffer = cmd;
         printCommandLine(cmd);
         commandHistory.push(cmd);
-        const output = executePipeline(cmd);
-        if (output !== undefined && output !== null && String(output).trim() !== '') {
-          printOutput(output, true);
-        }
+        showCommandOutput(cmd);
         currentInputBuffer = '';
         updateInputDisplay();
       }

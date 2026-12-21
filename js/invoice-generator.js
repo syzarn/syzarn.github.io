@@ -5039,6 +5039,7 @@ Powered by MIS@ACI Limited`;
         if (htmlToImageLib && typeof htmlToImageLib.toCanvas === 'function') {
           try {
             canvas = await htmlToImageLib.toCanvas(paperTarget, {
+              fontEmbedCSS: await window.SiteCommon.paperFontCSS(paperTarget),
               pixelRatio: renderScale,
               backgroundColor: docBg,
               cacheBust: false

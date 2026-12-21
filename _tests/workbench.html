@@ -1,0 +1,252 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Workbench integration checks</title>
+<pre id="results">Loading site…</pre>
+<iframe title="Local site under test" width="1100" height="650"></iframe>
+<script>
+const frame = document.querySelector('iframe');
+const log = message => document.querySelector('#results').textContent += '\n' + message;
+
+async function check() {
+  const app = frame.contentWindow;
+  const cli = app.executePipeline;
+  const wb = app.textManipWorkbench;
+  const get = id => app.document.getElementById('tm-' + id);
+  let passed = 0;
+  function equal(actual, expected) {
+    if (actual !== expected) throw Error(JSON.stringify({ actual, expected }));
+    passed++;
+  }
+  equal(cli('seq 1 10 3'), '1\n4\n7\n10');
+  equal(cli('seq -p X -1 1 -s Y -d ,'), 'X-1Y,X0Y,X1Y');
+  equal(cli('seq 0 0.5 0.1 -d ,'), '0,0.1,0.2,0.3,0.4,0.5');
+  equal(cli('seq 3 0'), '3\n2\n1\n0');
+  equal(cli('seq 1 2 | nl -w 3 --start 0'), '000. 1\n001. 2');
+  equal(cli('rng -n 0'), '');
+  equal(cli('rng -min 0 -max 0 -n 2'), '0\n0');
+  equal(cli('rot13 -n 5 abc'), 'fgh');
+  equal(cli('wrap --width 5 abcdef'), 'abcde\nf');
+  equal(cli('punycode encode café'), 'caf-dma');
+  equal(cli('count -w বাংলা ভাষা'), '2');
+  equal(cli('unicode -f codepoint 😀a'), 'U+1F600 U+0061');
+  equal(cli('binary --no-spaces কোনো | binary -d'), 'কোনো');
+  equal(cli('iconv -t GBK --hex 中文'), 'D6 D0 CE C4');
+  equal(cli('punycode encode café. Hello | punycode decode'), 'café. Hello');
+  equal(cli('base64 -d data:text/plain;base64,YQ=='), 'a');
+  const input = app.document.getElementById('cli-hidden-input');
+  input.value = 'unicode 😀';
+  input.dispatchEvent(new app.Event('input'));
+  app.dispatchEvent(new app.KeyboardEvent('keydown', { key: 'Enter' }));
+  equal(app.document.getElementById('terminal-history').lastElementChild.textContent, '&#128512;');
+  const barcode = app.TextEngine.generateBarcode('বাংলা'.repeat(20));
+  equal(barcode.error.includes('CODE128') && !barcode.error.includes('বাংলা'), true);
+  for (const group of app.TextEngine.getSupportedEncodings()) {
+    for (const { id } of group.encodings) {
+      const bytes = app.TextEngine.encodeStringToBytes('Test', id);
+      equal(app.TextEngine.decodeBytesToString(bytes, id), 'Test');
+    }
+  }
+  equal(await cli('encrypt -p test café | decrypt -p test'), 'café');
+  log('Terminal passed ' + passed + ' checks');
+  wb.open('seq');
+  get('seq-start').value = 0;
+  get('seq-end').value = 0.2;
+  get('seq-step').value = 0.1;
+  await wb.runActiveTool();
+  equal(get('textarea').value, '0\n0.1\n0.2');
+  wb.selectTool('binary');
+  get('textarea').value = 'বাংলা\n😀';
+  get('bin-space').checked = false;
+  await wb.runActiveTool();
+  app.document.querySelector('[name="tm-bin-mode"][value="decode"]').checked = true;
+  await wb.runActiveTool();
+  equal(get('textarea').value, 'বাংলা\n😀');
+  wb.selectTool('replace');
+  get('rep-find').value = '[';
+  get('rep-regex').checked = true;
+  await wb.runActiveTool();
+  equal(get('textarea').value, 'বাংলা\n😀');
+  equal(get('status-msg').textContent.includes('error'), true);
+  wb.selectTool('filter');
+  get('flt-pattern').value = '[';
+  get('flt-regex').checked = true;
+  await wb.runActiveTool();
+  equal(get('status-msg').textContent.includes('filter error'), true);
+  wb.selectTool('encrypt');
+  get('enc-pass').value = 'long-password-1234';
+  await wb.runActiveTool();
+  const ciphertext = get('textarea').value;
+  equal(ciphertext.startsWith('v1:'), true);
+  app.document.querySelector('[name="tm-enc-mode"][value="decrypt"]').checked = true;
+  get('enc-pass').value += '5';
+  await wb.runActiveTool();
+  equal(get('textarea').value, ciphertext);
+  equal(get('status-msg').textContent.includes('password'), true);
+  log('Workbench passed. Total ' + passed);
+  const tools = [
+    ['normalize', 'A\u030a', 'Å', 'normalize nfc "A\u030a"'],
+    ['invisible', 'a\u200bb', 'U+200B', 'invisible a\u200bb'],
+    ['numerals', '123', '১২৩', 'numerals bengali 123'],
+    ['base', '255', 'FF', 'base 10 16 255'],
+    ['timestamp', '0', '1970-01-01T00:00:00.000Z', 'timestamp 0'],
+    ['json', '{"a":2}', '"a": 2', 'json format \'{"a":2}\''],
+    ['csv', 'name,price\n"Tea, hot",20', '"name": "Tea, hot"', 'csv \'name,price\n"Tea, hot",20\''],
+    ['regex', 'abc123', '$1 = "123"', 'regex "(\\d+)" abc123', { pattern: '(\\d+)' }],
+    ['hash', 'abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'hash abc'],
+    ['uuid', '550e8400-e29b-41d4-a716-446655440000', 'Version: 4', 'uuid inspect 550e8400-e29b-41d4-a716-446655440000', { mode: 'inspect' }],
+    ['inspect', 'ক্ষ', 'BENGALI SIGN VIRAMA', 'inspect ক্ষ'],
+    ['jukto', 'ক্ষ', 'ক + ষ', 'jukto inspect ক্ষ'],
+    ['ngram', 'a b a b', 'a b', 'ngram --n 2 a b a b'],
+    ['kwic', 'one two three', 'two', 'kwic two one two three', { query: 'two' }],
+    ['similarity', 'kitten', 'Levenshtein distance', 'similarity kitten sitting', { other: 'sitting' }],
+    ['confusable','pаypal','Latin + Cyrillic','confusable pаypal'],
+    ['script','Aক','50.00%','script Aক'],
+    ['bidi','a אב','Visual index','bidi "a אב"'],
+    ['mojibake','cafÃ©','café','mojibake cafÃ©'],
+    ['collate','z\na','a\nz','collate "z\na"'],
+    ['fontinfo','','Kobiguru','fontinfo'],
+    ['glyph','ক😀','1 missing','glyph ক😀'],
+    ['banglanum','১০০০০০','এক লাখ','banglanum ১০০০০০'],
+    ['currency','১.৫','পঞ্চাশ','currency ১.৫'],
+    ['bnclean','বাংলা ।','বাংলা।','bnclean বাংলা ।'],
+    ['bnroman','বাংলা','bāṃlā','bnroman বাংলা'],
+    ['bnphonetic','ami','আমি','bnphonetic ami'],
+    ['bnsort','খ\nক','ক\nখ','bnsort "খ\nক"'],
+    ['bnmeter','আমার','আ·মার','bnmeter আমার'],
+    ['corpus','a a b','TTR 0.6667','corpus a a b'],
+    ['align','One.','এক।','align One. এক।',{other:'এক।'}],
+    ['citation','Book','Roy, A. (2025)','citation --author "Roy, Asha" --publisher Press --year 2025 Book',
+      {author:'Roy, Asha',publisher:'Press',year:'2025'}],
+    ['footnote','A[^x]\n[^x]: test','[^1]: test','footnote "A[^x]\n[^x]: test"'],
+    ['cleanocr','ofﬁce','office','cleanocr ofﬁce'],
+    ['chronology','1 BCE','366','chronology "1 BCE" "1 CE"',{end:'1 CE'}],
+    ['calendar','2026-04-14','1433-01-01','calendar 2026-04-14'],
+    ['translit','বাংলা','bāṃlā','translit bengali iast বাংলা'],
+    ['hex','abc','00000000','hex abc'],
+    ['filetype','%PDF-1.7','application/pdf','filetype %PDF-1.7'],
+    ['metadata','ffd8fffe0005414243ffda00043fedffd9','Comment','metadata --format hex ffd8fffe0005414243ffda00043fedffd9',{format:'hex'}],
+    ['escape','<p>','&lt;p&gt;','escape html "<p>"'],
+    ['markdown','**test**','<strong>test</strong>','markdown "**test**"'],
+    ['yaml','name: test','"name": "test"','yaml "name: test"'],
+    ['color','black','21.00:1','color black'],
+    ['cron','0 * * * *','UTC','cron "0 * * * *"'],
+    ['table','a,b\nc,d','| a | b |','table csv markdown "a,b\nc,d"'],
+    ['abjad','الله','Total 66','abjad الله'],
+    ['gematria','שלום','Total 376','gematria שלום'],
+    ['isopsephy','Ἰησοῦς','Total 888','isopsephy Ἰησοῦς'],
+    ['chronogram','MDCLXVI','1666','chronogram MDCLXVI'],
+    ['runic','futhark','ᚠᚢᚦᚨᚱᚲ','runic futhark'],
+    ['palaeo','office','oﬃce','palaeo office'],
+    ['cuneiform','','𒀭','cuneiform dingir',{query:'dingir'}],
+    ['hieroglyph','','𓀀','hieroglyph A1',{query:'A1'}]
+  ];
+  for (const [id, source, expected, command, settings = {}] of tools) {
+    const output = await cli(command);
+    if (!output.includes(expected)) throw Error(command + ' failed: ' + output);
+    passed++;
+    wb.selectTool(id);
+    get('textarea').value = source;
+    for (const [key, value] of Object.entries(settings)) get(id + '-' + key).value = value;
+    await wb.runActiveTool();
+    if (!get('result').textContent.includes(expected)) throw Error(id + ' failed: ' + get('status-msg').textContent);
+    passed++;
+    equal(get('textarea').value, source);
+  }
+  equal(await cli('normalize NFC "A\u030a" | inspect | count -l'), '3');
+  equal(cli('jukto split ক্ষ্ম | jukto compose'), 'ক্ষ্ম');
+  equal(cli('base 10 16 255 | base 16 10'), '255');
+  equal(cli('csv --from html --to csv \'<table><tr><td>x</td><td>y</td></tr></table>\''), 'x,y');
+  wb.selectTool('json');
+  get('json-mode').value = 'tree';
+  get('textarea').value = '{"a":{"b":2}}';
+  await wb.runActiveTool();
+  equal(get('result').querySelectorAll('details').length, 2);
+  wb.selectTool('base');
+  get('textarea').value = '255';
+  await wb.runActiveTool();
+  get('result').querySelector('.tm-result-bar button:last-child').click();
+  equal(get('textarea').value, 'FF');
+  wb.undo();
+  equal(get('textarea').value, '255');
+  log('Toolbox passed. Total ' + passed);
+  equal((await cli('ipa detailed plosive')).includes('Bilabial'.toLowerCase()),true);
+  await cli('ipa');
+  equal(wb.activeToolId,'ipa');
+  const pane=get('controls-content');
+  const search=pane.querySelector('input[type=search]');
+  const change=(el,value,type='change')=>{
+    el.value=value;
+    el.dispatchEvent(new app.Event(type,{bubbles:true}));
+  };
+  const waitFor=async predicate=>{
+    for (let i=0;i<100 && !predicate();i++) await new Promise(resolve=>setTimeout(resolve,20));
+    equal(!!predicate(),true);
+  };
+  await waitFor(()=>pane.querySelector('.tm-ipa-key.has-sound'));
+  equal(pane.textContent.includes('recording credits'),false);
+  equal(pane.querySelector('details'),null);
+  get('textarea').value='a';
+  get('textarea').setSelectionRange(1,1);
+  pane.querySelectorAll('.tm-ipa-tabs button')[4].click();
+  pane.querySelector('.tm-ipa-key').click();
+  pane.querySelector('.tm-ipa-detail button:last-child').click();
+  equal(get('textarea').value,'a\u0325');
+  change(pane.querySelector('select'),'detailed');
+  await waitFor(()=>pane.querySelector('.tm-ipa-key'));
+  change(search,'plosive','input');
+  equal(pane.querySelectorAll('.tm-ipa-key').length>10,true);
+  wb.selectTool('bnphonetic');
+  change(get('textarea'),'ami','input');
+  await waitFor(()=>get('result').textContent.includes('আমি'));
+  equal(get('textarea').value,'ami');
+  log('IPA and live typing passed. Total ' + passed);
+  wb.selectTool('markdown');
+  change(get('textarea'),'# Heading\n\n**bold** ![picture](https://example.invalid/test.png)','input');
+  await waitFor(()=>app.document.querySelector('.tm-md-preview strong'));
+  equal(app.document.querySelector('.tm-md-preview img'),null);
+  wb.selectTool('hieroglyph');
+  change(get('textarea'),'Z','input');
+  change(get('hieroglyph-query'),'D36','input');
+  await waitFor(()=>get('result').querySelector('.tm-sign'));
+  get('result').querySelector('.tm-sign').click();
+  equal(get('textarea').value,'Z𓂝');
+  equal(get('result').hidden,false);
+  wb.selectTool('hex');
+  get('textarea').value='ABC';
+  get('hex-length').value=2;
+  await wb.runActiveTool();
+  const hexRow=get('result').querySelector('.tm-hex input');
+  change(hexRow,'41','input');
+  equal(get('result').querySelector('.tm-result-bar button:last-child').disabled,true);
+  change(hexRow,'41 61','input');
+  hexRow.dispatchEvent(new app.Event('change'));
+  equal(get('result').querySelector('.tm-hex tbody tr td:last-child').textContent,'Aa');
+  get('result').querySelectorAll('.tm-result-bar button')[1].click();
+  equal(get('result').querySelector('.tm-hex input').value,'43');
+  equal(await cli('table html csv "<table><tr><th>A</th></tr><tr><td>1</td></tr></table>"'),'A\n1');
+  log('File editing, sign insertion and preview passed. Total ' + passed);
+  if (location.search !== '?pdf') return;
+  // Exercise the actual exporters, capturing their output in memory instead of downloading.
+  const PDF = app.jspdf.jsPDF;
+  let size;
+  app.jspdf.jsPDF = function (options) {
+    const pdf = new PDF(options);
+    pdf.save = () => { size = pdf.output('arraybuffer').byteLength; };
+    return pdf;
+  };
+  for (const tool of ['invoice', 'prescription', 'unicodemap', 'invoice', 'prescription']) {
+    wb.selectTool(tool);
+    if (tool === 'unicodemap') {
+      log('Opened Unicode map');
+      continue;
+    }
+    size = 0;
+    const start = performance.now();
+    await (tool === 'invoice' ? app.InvoiceGenerator : app.PrescriptionGenerator).downloadPdf();
+    equal(size > 1000, true);
+    log(tool + ' ' + size + ' bytes in ' + Math.round(performance.now() - start) + ' ms');
+  }
+}
+frame.onload = () => check().then(() => log('PASS'), err => log('FAIL ' + err + '\n' + err.stack));
+frame.src = '../index.html';
+</script>

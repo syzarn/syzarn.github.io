@@ -58,5 +58,32 @@
     return FONT_ALIASES[name] || name;
   };
 
-  window.SiteCommon = { escapeHTML, THEMES, FONTS, applyTheme, applyFont, savedTheme, savedFont };
+  // html-to-image normally walks every stylesheet, including Unicode map webfonts.
+  // Limit its font pass to families referenced by this paper's computed styles.
+  async function paperFontCSS(paper) {
+    const family = value => value.trim().replace(/["']/g, '').toLowerCase();
+    const used = new Set();
+    for (const el of [paper, ...paper.querySelectorAll('*')]) {
+      for (const name of getComputedStyle(el).fontFamily.split(',')) used.add(family(name));
+    }
+    const cssRules = [];
+    for (const sheet of document.styleSheets) {
+      if (sheet.ownerNode?.dataset?.unicodeFont !== undefined) continue;
+      let rules;
+      try {
+        rules = sheet.cssRules;
+      } catch (err) {
+        // The caller can still capture local pages via html2canvas.
+        if (sheet.href && new URL(sheet.href).origin === location.origin) throw err;
+        continue;
+      }
+      for (const rule of rules) {
+        if (rule.type === CSSRule.FONT_FACE_RULE && used.has(family(rule.style.fontFamily))) cssRules.push(rule);
+      }
+    }
+    // Keep the original rules so relative font URLs resolve against their stylesheet.
+    return window.htmlToImage.getFontEmbedCSS({ ownerDocument: { styleSheets: [{ cssRules }] } });
+  }
+
+  window.SiteCommon = { paperFontCSS, escapeHTML, THEMES, FONTS, applyTheme, applyFont, savedTheme, savedFont };
 })();

@@ -1976,6 +1976,7 @@
         if (htmlToImageLib && typeof htmlToImageLib.toCanvas === 'function') {
           try {
             canvas = await htmlToImageLib.toCanvas(paperTarget, {
+              fontEmbedCSS: await window.SiteCommon.paperFontCSS(paperTarget),
               pixelRatio: 3.0,
               backgroundColor: '#ffffff',
               cacheBust: false
