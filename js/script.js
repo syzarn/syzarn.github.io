@@ -4673,8 +4673,8 @@ Address: 103.48.16.12`;
       desc: 'open the graphical version of this site',
       usage: 'gui',
       exec() {
-        setTimeout(() => window.location.assign('gui/'), 400);
-        return `opening <a href="gui/" class="term-link">gui</a>...`;
+        setTimeout(() => window.location.assign('gui/index.html'), 400);
+        return `opening <a href="gui/index.html" class="term-link">gui</a>...`;
       }
     },
 

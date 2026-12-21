@@ -17,6 +17,13 @@
   // label/value rows; rows without a value are left out
   const facts = (rows) => `<dl class="gui-facts">${rows.filter(r => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
   const card = (title, body) => `<section class="gui-card"><h2>${title}</h2>${body}</section>`;
+  const experienceLogos = {
+    'brac-microfinance': 'brac-white.svg',
+    sarangsho: 'sarangsho-white.svg',
+    'aditto-prokash': 'aditto-sun-white.svg',
+    panjeree: 'panjeree-white.svg',
+    synergy: 'synergy-white.svg'
+  };
 
   const SECTIONS = {
     about: {
@@ -32,12 +39,18 @@
 
     experience: {
       title: () => 'PROFESSIONAL & RESEARCH EXPERIENCE',
-      body: () => cv.experience.map(x => card(esc(x.org),
-        `<p class="gui-meta"><span class="c-path">${esc(x.role)}</span> <span>[${esc(x.duration)}]</span></p>`
-        + bullets(x.bullets.map(b => x.highlight
-          ? esc(b).replace(esc(x.highlight), `<span class="c-accent">${esc(x.highlight)}</span>`)
-          : esc(b)))
-      )).join('')
+      body: () => cv.experience.map(x => {
+        const logo = experienceLogos[x.id];
+        const heading = `<div class="gui-experience-heading">${logo
+          ? `<img class="gui-experience-logo" src="logos/${logo}" alt="" width="44" height="44" loading="lazy">`
+          : ''}<h2>${esc(x.org)}</h2></div>`;
+        return `<section class="gui-card gui-experience-card">${heading}`
+          + `<p class="gui-meta"><span class="c-path">${esc(x.role)}</span> <span>[${esc(x.duration)}]</span></p>`
+          + bullets(x.bullets.map(b => x.highlight
+            ? esc(b).replace(esc(x.highlight), `<span class="c-accent">${esc(x.highlight)}</span>`)
+            : esc(b)))
+          + '</section>';
+      }).join('')
     },
 
     projects: {

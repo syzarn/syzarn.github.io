@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="518" height="512" viewBox="47 50 418 413" role="img">
+  <title>Sarangsho</title>
+  <defs>
+    <linearGradient id="sarangsho-pearl" gradientUnits="userSpaceOnUse" x1="140" y1="68" x2="284" y2="456">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#F6F8FA"/>
+      <stop offset="100%" stop-color="#DCE1E8"/>
+    </linearGradient>
+    <linearGradient id="sarangsho-drop" gradientUnits="userSpaceOnUse" x1="249" y1="57" x2="367" y2="275">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#EFF2F6"/>
+      <stop offset="100%" stop-color="#D2D9E3"/>
+    </linearGradient>
+    <linearGradient id="sarangsho-arc" gradientUnits="userSpaceOnUse" x1="409" y1="86" x2="409" y2="425">
+      <stop offset="0%" stop-color="#EEF1F5"/>
+      <stop offset="42%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E4E9EF"/>
+    </linearGradient>
+  </defs>
+  <g id="sarangsho-main" fill="url(#sarangsho-pearl)">
+    <path fill-rule="evenodd" d="M206.15 57.15A203.05 203.05 0 1 0 357.05 430.05C357.05 365.9 318 331.6 273 290C235.8 254.8 206.15 222.8 206.15 168Z M286.1 367.65A32.1 32.1 0 1 0 221.9 367.65A32.1 32.1 0 1 0 286.1 367.65Z"/>
+  </g>
+  <g id="sarangsho-upper" fill="url(#sarangsho-drop)">
+    <path fill-rule="evenodd" d="M357.12 293.55C339.65 251.55 292.95 223.4 259.98 185.15C238 160.1 221.55 134.9 221.55 109.3C221.55 79.85 245.6 56.05 276.35 56.05C308.79 56.05 337.05 78.25 348.1 108.2C359.5 139 357.12 158.9 357.12 193Z"/>
+  </g>
+  <g id="sarangsho-right" fill="url(#sarangsho-arc)">
+    <path fill-rule="evenodd" d="M367.08 84.16A203.05 203.05 0 0 1 367.08 423.95Z"/>
+  </g>
+</svg>

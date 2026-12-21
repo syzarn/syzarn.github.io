@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="341" height="512" viewBox="177 494 175 263" role="img">
+  <title>Synergy Business Solution</title>
+  <defs>
+    <linearGradient id="synergy-under" gradientUnits="userSpaceOnUse" x1="184" y1="502" x2="340" y2="749">
+      <stop offset="0%" stop-color="#D2D9E4"/>
+      <stop offset="100%" stop-color="#F4F7FB"/>
+    </linearGradient>
+    <linearGradient id="synergy-top-left" gradientUnits="userSpaceOnUse" x1="257" y1="500" x2="231" y2="573">
+      <stop offset="0%" stop-color="#B8C1D2"/>
+      <stop offset="28%" stop-color="#D6DCE6"/>
+      <stop offset="66%" stop-color="#E8EDF5"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="synergy-top-right" gradientUnits="userSpaceOnUse" x1="262" y1="526" x2="332" y2="565">
+      <stop offset="0%" stop-color="#AEB9CC"/>
+      <stop offset="35%" stop-color="#C2CCDC"/>
+      <stop offset="75%" stop-color="#E1E7EF"/>
+      <stop offset="100%" stop-color="#F6F8FC"/>
+    </linearGradient>
+    <linearGradient id="synergy-upper-return" gradientUnits="userSpaceOnUse" x1="292" y1="567" x2="349" y2="592">
+      <stop offset="0%" stop-color="#A2AFC3"/>
+      <stop offset="54%" stop-color="#B8C3D6"/>
+      <stop offset="100%" stop-color="#DEE6F1"/>
+    </linearGradient>
+    <linearGradient id="synergy-left-face" gradientUnits="userSpaceOnUse" x1="185" y1="557" x2="249" y2="600">
+      <stop offset="0%" stop-color="#B3BED2"/>
+      <stop offset="48%" stop-color="#D2DCEA"/>
+      <stop offset="100%" stop-color="#F6FAFE"/>
+    </linearGradient>
+    <linearGradient id="synergy-ribbon" gradientUnits="userSpaceOnUse" x1="219" y1="597" x2="315" y2="655">
+      <stop offset="0%" stop-color="#AAB7CE"/>
+      <stop offset="25%" stop-color="#BECADD"/>
+      <stop offset="55%" stop-color="#D5E2F1"/>
+      <stop offset="83%" stop-color="#EDF4FB"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="synergy-right-face" gradientUnits="userSpaceOnUse" x1="282" y1="642" x2="343" y2="695">
+      <stop offset="0%" stop-color="#9FADC2"/>
+      <stop offset="41%" stop-color="#C2CDDC"/>
+      <stop offset="100%" stop-color="#E5EDF5"/>
+    </linearGradient>
+    <linearGradient id="synergy-lower-return" gradientUnits="userSpaceOnUse" x1="182" y1="651" x2="222" y2="693">
+      <stop offset="0%" stop-color="#FCFEFF"/>
+      <stop offset="47%" stop-color="#E0E8F1"/>
+      <stop offset="100%" stop-color="#B3C0D3"/>
+    </linearGradient>
+    <linearGradient id="synergy-bottom-left" gradientUnits="userSpaceOnUse" x1="215" y1="683" x2="268" y2="735">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="43%" stop-color="#EAF0F6"/>
+      <stop offset="100%" stop-color="#C9D4E3"/>
+    </linearGradient>
+    <linearGradient id="synergy-bottom-right" gradientUnits="userSpaceOnUse" x1="267" y1="686" x2="343" y2="718">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="46%" stop-color="#E4EBF1"/>
+      <stop offset="83%" stop-color="#BAC7D6"/>
+      <stop offset="100%" stop-color="#A5B4C6"/>
+    </linearGradient>
+  </defs>
+  <g id="synergy-base" fill="url(#synergy-under)">
+    <path fill-rule="evenodd" d="M264.95 498L347.55 545.8V609.5L286.7 576.8L264.95 588.2L342.12 629.15Q347.5 631.9 347.5 637.5V699.7Q347.5 704.6 342.96 707.35L264.95 753.1L181 704V649.5L234.8 677.88L264.95 662.5L185.6 621.1Q181 618.8 181 614L181.6 551.6Q181.6 546.76 185.5 544.26Z"/>
+  </g>
+  <g id="synergy-upper-left" fill="url(#synergy-top-left)">
+    <path fill-rule="evenodd" d="M264.95 498V588.2L183.36 546Q184.2 544.9 185.5 544.26Z"/>
+  </g>
+  <g id="synergy-upper-right" fill="url(#synergy-top-right)">
+    <path fill-rule="evenodd" d="M264.95 498L347.55 545.8L264.95 588.2Z"/>
+  </g>
+  <g id="synergy-upper-fold" fill="url(#synergy-upper-return)">
+    <path fill-rule="evenodd" d="M347.55 545.8V609.5L286.7 576.8Z"/>
+  </g>
+  <g id="synergy-left-side" fill="url(#synergy-left-face)">
+    <path fill-rule="evenodd" d="M183.36 546L264.95 588.2L183.7 619.85Q181 617.85 181 614L181.6 551.6Q181.6 548.2 183.36 546Z"/>
+  </g>
+  <g id="synergy-central-band" fill="url(#synergy-ribbon)">
+    <path fill-rule="evenodd" d="M183.7 619.85L264.95 588.2L342.12 629.15Q343.38 629.8 344.45 630.7L264.95 662.5L185.6 621.1Q184.4 620.55 183.7 619.85Z"/>
+  </g>
+  <g id="synergy-right-side" fill="url(#synergy-right-face)">
+    <path fill-rule="evenodd" d="M264.95 662.5L344.45 630.7Q347.5 633.1 347.5 637.5V699.7Q347.5 703.3 345.36 705.48Z"/>
+  </g>
+  <g id="synergy-lower-fold" fill="url(#synergy-lower-return)">
+    <path fill-rule="evenodd" d="M181 649.5L234.8 677.88L181 704Z"/>
+  </g>
+  <g id="synergy-lower-left" fill="url(#synergy-bottom-left)">
+    <path fill-rule="evenodd" d="M181 704L264.95 662.5V753.1Z"/>
+  </g>
+  <g id="synergy-lower-right" fill="url(#synergy-bottom-right)">
+    <path fill-rule="evenodd" d="M264.95 662.5L345.36 705.48Q344.37 706.6 342.96 707.35L264.95 753.1Z"/>
+  </g>
+</svg>

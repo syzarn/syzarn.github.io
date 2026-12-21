@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="504" height="512" viewBox="116 89 1010 1027" role="img">
+  <title>Aditto Sun</title>
+  <defs>
+    <linearGradient id="aditto-sun-centre" gradientUnits="userSpaceOnUse" x1="555" y1="328" x2="699" y2="893">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="46%" stop-color="#F8F9FC"/>
+      <stop offset="100%" stop-color="#E4E8EF"/>
+    </linearGradient>
+    <linearGradient id="aditto-sun-light" gradientUnits="userSpaceOnUse" x1="552" y1="155" x2="700" y2="1060">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#F3F6F9"/>
+      <stop offset="100%" stop-color="#DCE2EB"/>
+    </linearGradient>
+    <linearGradient id="aditto-sun-edging" gradientUnits="userSpaceOnUse" x1="425" y1="174" x2="776" y2="1035">
+      <stop offset="0%" stop-color="#DEE4ED"/>
+      <stop offset="60%" stop-color="#CAD3DF"/>
+      <stop offset="100%" stop-color="#B9C4D3"/>
+    </linearGradient>
+    <linearGradient id="aditto-sun-stud" gradientUnits="userSpaceOnUse" x1="621" y1="106" x2="621" y2="1101">
+      <stop offset="0%" stop-color="#FAFCFF"/>
+      <stop offset="50%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E4E9EF"/>
+    </linearGradient>
+  </defs>
+  <g id="aditto-sun-disc" fill="url(#aditto-sun-centre)">
+    <ellipse cx="621" cy="608.05" rx="277.55" ry="286.62"/>
+  </g>
+  <g id="aditto-sun-rays" fill="url(#aditto-sun-light)">
+    <g stroke="url(#aditto-sun-edging)" stroke-linejoin="round">
+      <path stroke-width="6.8" d="M445.6 181.8L467.5 328.5Q502 316 534.5 300.5Z"/>
+      <path stroke-width="6.8" d="M796.4 181.8L774.5 328.5Q740 316 707.5 300.5Z"/>
+      <path stroke-width="6.8" d="M445.6 1027.5L467.5 881.4Q502 893 534.5 908.8Z"/>
+      <path stroke-width="6.8" d="M796.4 1027.5L774.5 881.4Q740 893 707.5 908.8Z"/>
+      <path stroke-width="6.6" d="M198.3 429.45L344.75 451.4Q331.75 485.4 317.15 517.75Z"/>
+      <path stroke-width="6.6" d="M1043.7 429.45L897.25 451.4Q910.25 485.4 924.85 517.75Z"/>
+      <path stroke-width="6.6" d="M198.3 780L344.75 758.05Q331.75 724 317.15 691.8Z"/>
+      <path stroke-width="6.6" d="M1043.7 780L897.25 758.05Q910.25 724 924.85 691.8Z"/>
+      <path stroke-width="2.8" d="M302.7 288.3L417.9 363.3L378.5 404.8Z M939.3 288.3L824.1 363.3L863.5 404.8Z M302.7 925.7L417.9 850.7L378.5 809.2Z M939.3 925.7L824.1 850.7L863.5 809.2Z"/>
+      <path stroke-width="3.2" d="M171.8 606Q171 607 171.8 608L306.2 635.2V579.4Z M1070.2 606Q1071 607 1070.2 608L935.8 635.2V579.4Z M619 1057.5H623L649 922H593Z"/>
+    </g>
+    <path d="M590 293L617.1 158Q617.6 155.35 621 155.35Q624.4 155.35 624.9 158L652 293Z"/>
+  </g>
+  <g id="aditto-sun-dots" fill="url(#aditto-sun-stud)">
+    <circle cx="621" cy="120.6" r="16.9"/><circle cx="621" cy="1083.05" r="17.2"/><ellipse cx="147.8" cy="607" rx="16.9" ry="15" transform="rotate(-43 147.8 607)"/><ellipse cx="1094.2" cy="607" rx="16.9" ry="15" transform="rotate(43 1094.2 607)"/>
+  </g>
+</svg>
