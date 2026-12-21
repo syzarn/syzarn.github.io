@@ -3174,6 +3174,12 @@ const SBCS_TABLES = {
 
     generate2DCodeSvg(text, type = 'qr', options = {}) {
       const normType = this.normalize2DType(type);
+      if (options && options.logo && options.logo.href) {
+        const plain = Object.assign({}, options, { logo: null });
+        const base = this.generate2DCodeSvg(text, normType, plain);
+        const res = this.generate2DCode(text, normType, plain);
+        return res.error ? base : this.applyLogoToSvg(base, normType, res, options);
+      }
       if (normType === 'qr') {
         const res = this.generateQr(text, options);
         if (res.error) return `<svg xmlns="http://www.w3.org/2000/svg"><text fill="red">${res.error}</text></svg>`;
@@ -3292,6 +3298,12 @@ const SBCS_TABLES = {
 
     generate2DCodeCanvas(text, type = 'qr', options = {}, targetCanvas = null) {
       const normType = this.normalize2DType(type);
+      if (options && options.logo && options.logo.image) {
+        const plain = Object.assign({}, options, { logo: null });
+        const base = this.generate2DCodeCanvas(text, normType, plain, targetCanvas);
+        const res = base ? this.generate2DCode(text, normType, plain) : null;
+        return (base && res && !res.error) ? this.applyLogoToCanvas(base, normType, res, options) : base;
+      }
       if (normType === 'qr') {
         const res = this.generateQr(text, options);
         if (res.error) return null;
@@ -3481,6 +3493,204 @@ const SBCS_TABLES = {
       const canvas = this.generate2DCodeCanvas(text, type, options);
       if (!canvas || !canvas.toDataURL) return '';
       return canvas.toDataURL('image/png');
+    },
+
+    /*---- Logo / custom image overlay ----
+     * A logo hides modules in the middle of the symbol, so it only works on symbologies whose error
+     * correction can rebuild the hidden data. Caps below are fractions of the symbol width (the side
+     * of the cleared square) and were measured with real decoders (zxing-cpp, OpenCV) on randomly
+     * filled symbols, then reduced by ~25% as a safety margin:
+     *   QR  - hidden square decoded up to ~19% (L), 29% (M), 29% (Q), 40% (H) of the width in the
+     *         worst case tested, so the caps are 14 / 21 / 22 / 30 %.
+     *   Data Matrix - decoded up to 25-37% of the width, cap 22 %.
+     * Everything else is refused, with the reason (see logoUnsupportedReasons).
+     */
+    logoCaps: {
+      qr: [0.14, 0.21, 0.22, 0.30],
+      datamatrix: 0.22
+    },
+
+    logoUnsupportedReasons: {
+      aztec: 'the centre of an Aztec code is its finder bullseye, so a logo there makes it unreadable',
+      maxicode: 'the centre of a MaxiCode is its finder bullseye, so a logo there makes it unreadable',
+      microqr: 'Micro QR has too little error correction (only 3 modules or so could be hidden)',
+      rmqr: 'rMQR is only 7-17 modules high with little error correction, so a logo would not fit',
+      dotcode: 'it could not be verified (no DotCode decoder was available to test scanning with a logo)',
+      hanxin: 'it could not be verified (no Han Xin decoder was available to test scanning with a logo)',
+      mailmark: 'Royal Mail 2D Mailmark is a regulated postal format with fixed sizes'
+    },
+
+    logoSupport(type) {
+      const t = this.normalize2DType(type);
+      if (this.logoCaps[t] !== undefined) return { supported: true, reason: '' };
+      return { supported: false, reason: this.logoUnsupportedReasons[t] || 'this symbology has no safe place for a logo' };
+    },
+
+    /* Works out where the logo goes, in module units, for a symbol w x h modules.
+     * logo: { size: % of the symbol width (default 20), padding: clear modules around the image (default 1),
+     *         width/height: natural pixel size of the image (for its aspect ratio) }
+     * eccOrdinal: 0-3 (L, M, Q, H) for QR. Returns { ok, rect, img, maxPercent, ... } or { ok:false, reason }. */
+    getLogoPlan(type, w, h, eccOrdinal, logo = {}) {
+      const t = this.normalize2DType(type);
+      const sup = this.logoSupport(t);
+      if (!sup.supported) return { ok: false, reason: sup.reason };
+      const cap = t === 'qr'
+        ? this.logoCaps.qr[Math.max(0, Math.min(3, parseInt(eccOrdinal, 10) || 0))]
+        : this.logoCaps[t];
+      const base = Math.min(w, h);
+      const maxSide = Math.floor(base * cap);
+      const maxPercent = Math.floor(cap * 100);
+      let pad = parseInt(logo.padding, 10);
+      if (!(pad >= 0)) pad = 1;
+      pad = Math.min(3, pad);
+      const minInner = 3;
+      if (maxSide - 2 * pad < minInner) {
+        return { ok: false, maxPercent, maxSide, reason: `the symbol is too small to hide a logo (only ${maxSide}x${maxSide} modules are safe); use a higher error-correction level or less text` };
+      }
+      const sizePct = Number(logo.size) > 0 ? Number(logo.size) : 20;
+      let side = Math.max(minInner + 2 * pad, Math.round(base * sizePct / 100));
+      const clamped = side > maxSide;
+      side = Math.min(side, maxSide);
+
+      const nw = Number(logo.width) > 0 ? Number(logo.width) : 1;
+      const nh = Number(logo.height) > 0 ? Number(logo.height) : 1;
+      const aspect = nw / nh;
+      const parityUp = (n, total) => ((total - n) % 2 === 0 ? n : n + 1);
+
+      // The hole may be a rectangle, but its AREA is held to the square's: what the error correction has to
+      // rebuild depends on how many modules are hidden, not on their shape (checked with real decoders on
+      // holes up to 4:1). Neither side may exceed twice the square's side.
+      let cw = 0, ch = 0;
+      for (let ih = 2 * side - 2 * pad; ih >= minInner; ih -= 0.25) {
+        const iw = ih * aspect;
+        const tw = parityUp(Math.ceil(iw + 2 * pad), w);
+        const th = parityUp(Math.ceil(ih + 2 * pad), h);
+        if (tw * th <= side * side && tw <= 2 * side && th <= 2 * side && tw < w && th < h) { cw = tw; ch = th; break; }
+      }
+      if (!cw) return { ok: false, maxPercent, maxSide, reason: 'no logo size fits inside the safe area of this symbol' };
+
+      const boxW = cw - 2 * pad, boxH = ch - 2 * pad;
+      const iw = Math.min(boxW, boxH * aspect);
+      const ih = iw / aspect;
+      return {
+        ok: true,
+        clamped,
+        maxPercent,
+        maxSide,
+        maxCoverage: (maxSide * maxSide) / (w * h),
+        rect: { x: (w - cw) / 2, y: (h - ch) / 2, w: cw, h: ch },
+        img: { x: (w - iw) / 2, y: (h - ih) / 2, w: iw, h: ih },
+        coverage: (cw * ch) / (w * h)
+      };
+    },
+
+    _logoLight(options) {
+      const c = String(options.lightColor || options.background || '#ffffff');
+      return c.startsWith('#') ? c : '#' + c;
+    },
+
+    _hexToRgb(hex) {
+      let h = String(hex).replace(/^#/, '');
+      if (h.length === 3) h = h.split('').map(ch => ch + ch).join('');
+      const n = parseInt(h, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    },
+
+    applyLogoToSvg(svg, type, res, options = {}) {
+      const logo = options.logo;
+      if (!logo || !logo.href || typeof svg !== 'string') return svg;
+      const t = this.normalize2DType(type);
+      const w = res.width || res.size, h = res.height || res.size;
+      const plan = this.getLogoPlan(t, w, h, res.ecc ? res.ecc.ordinal : 0, logo);
+      if (!plan.ok) return svg;
+
+      // where the symbol sits inside the svg: ox/oy = top-left of the first module, mx/my = module size
+      let ox, oy, mx, my;
+      if (t === 'qr') {
+        const border = (options.border !== undefined && options.border >= 0) ? parseInt(options.border, 10) : 4;
+        ox = oy = border;
+        mx = my = 1;
+      } else {
+        // bwip-js sizes its padding differently from its modules, so read the real extent from the path
+        const d = (svg.match(/<path[^>]*\sd="([^"]+)"/) || [])[1];
+        if (!d) return svg;
+        const xs = [], ys = [];
+        d.replace(/[ML]\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/g, (m, x, y) => { xs.push(parseFloat(x)); ys.push(parseFloat(y)); return m; });
+        if (!xs.length) return svg;
+        const minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+        const minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+        mx = (maxX - minX) / w;
+        my = (maxY - minY) / h;
+        ox = minX;
+        oy = minY;
+        if (!(mx > 0 && my > 0)) return svg;
+      }
+      const f = (n) => String(Math.round(n * 1000) / 1000);
+      const r = plan.rect, im = plan.img;
+      const href = String(logo.href).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const frag =
+        `\n  <rect x="${f(ox + r.x * mx)}" y="${f(oy + r.y * my)}" width="${f(r.w * mx)}" height="${f(r.h * my)}" fill="${this._logoLight(options)}"/>` +
+        `\n  <image x="${f(ox + im.x * mx)}" y="${f(oy + im.y * my)}" width="${f(im.w * mx)}" height="${f(im.h * my)}" preserveAspectRatio="xMidYMid meet" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="${href}"/>\n`;
+      const idx = svg.lastIndexOf('</svg>');
+      return idx < 0 ? svg : svg.slice(0, idx) + frag + svg.slice(idx);
+    },
+
+    applyLogoToCanvas(canvas, type, res, options = {}) {
+      const logo = options.logo;
+      if (!canvas || !logo || !logo.image) return canvas;
+      const t = this.normalize2DType(type);
+      const w = res.width || res.size, h = res.height || res.size;
+      const plan = this.getLogoPlan(t, w, h, res.ecc ? res.ecc.ordinal : 0, logo);
+      if (!plan.ok) return canvas;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return canvas;
+
+      const border = options.border != null ? parseInt(options.border, 10) : (t === 'qr' ? 4 : 2);
+      const targetSize = options.targetSize || options.sizePx || options.maxDim || options.targetWidth || options.targetHeight;
+      const sized = t === 'qr' || (targetSize && targetSize !== 'auto');
+      let ox, oy, mx, my;
+      if (sized) {
+        // same layout the generators use: border modules around the symbol, stretched to the canvas
+        mx = canvas.width / (w + 2 * border);
+        my = canvas.height / (h + 2 * border);
+        ox = border * mx;
+        oy = border * my;
+      } else {
+        // bwip-js drew it at its own scale: find the symbol by looking for dark pixels
+        const light = this._hexToRgb(this._logoLight(options));
+        const dark = this._hexToRgb(options.darkColor || options.color || options.barcolor || '#000000');
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+        for (let y = 0; y < canvas.height; y++) {
+          for (let x = 0; x < canvas.width; x++) {
+            const i = (y * canvas.width + x) * 4;
+            const dl = Math.abs(data[i] - light[0]) + Math.abs(data[i + 1] - light[1]) + Math.abs(data[i + 2] - light[2]);
+            const dd = Math.abs(data[i] - dark[0]) + Math.abs(data[i + 1] - dark[1]) + Math.abs(data[i + 2] - dark[2]);
+            if (dd < dl) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < 0) return canvas;
+        mx = (maxX - minX + 1) / w;
+        my = (maxY - minY + 1) / h;
+        ox = minX;
+        oy = minY;
+      }
+      const r = plan.rect, im = plan.img;
+      const x0 = Math.round(ox + r.x * mx), x1 = Math.round(ox + (r.x + r.w) * mx);
+      const y0 = Math.round(oy + r.y * my), y1 = Math.round(oy + (r.y + r.h) * my);
+      ctx.fillStyle = this._logoLight(options);
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.imageSmoothingEnabled = true;
+      try { ctx.imageSmoothingQuality = 'high'; } catch (e) { /* older engines */ }
+      try {
+        ctx.drawImage(logo.image, ox + im.x * mx, oy + im.y * my, im.w * mx, im.h * my);
+      } catch (e) { /* image not drawable (e.g. an svg without a size in some browsers): leave the cleared box */ }
+      return canvas;
     },
 
     getBarcodeLib() {

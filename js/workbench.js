@@ -359,6 +359,27 @@
       this.hooks.onClose();
     },
 
+    // image chosen as a centre logo in the 2D matrix tool: { href, image, width, height, name }
+    qrLogo: null,
+
+    // adds the logo options to a 2D-code options object when a logo is loaded and the symbology can carry one
+    applyQrLogo(type, opts) {
+      const logo = this.qrLogo;
+      if (!logo || !window.TextEngine || !window.TextEngine.logoSupport(type).supported) return;
+      const sizeEl = document.getElementById('tm-qr-logo-size');
+      const padEl = document.getElementById('tm-qr-logo-pad');
+      opts.logo = {
+        href: logo.href,
+        image: logo.image,
+        width: logo.width,
+        height: logo.height,
+        size: sizeEl ? parseInt(sizeEl.value, 10) || 40 : 40,
+        padding: padEl ? parseInt(padEl.value, 10) : 1
+      };
+      const eccEl = document.getElementById('tm-qr-logo-ecc');
+      if (type === 'qr' && eccEl && eccEl.checked) opts.ecc = 'high';
+    },
+
     setStatus(msg) {
       const el = document.getElementById('tm-status-msg');
       if (el) {
@@ -1198,6 +1219,26 @@
                     <option value="cyberpunk">cyberpunk</option>
                   </select>
                 </div>
+                <div class="tm-control-row" id="tm-qr-logo-row" style="margin: 0; gap: 10px; flex-wrap: wrap; align-items: center;">
+                  <span>logo:</span>
+                  <input type="file" id="tm-qr-logo-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" style="display: none;">
+                  <button type="button" class="tm-btn" id="tm-qr-logo-pick" title="put an image in the centre (works on QR and Data Matrix; error correction rebuilds the hidden modules)">choose image...</button>
+                  <span id="tm-qr-logo-name" class="c-dim"></span>
+                  <button type="button" class="tm-btn" id="tm-qr-logo-clear" style="display: none;">remove</button>
+                  <span id="tm-qr-logo-opts" style="display: none; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span>size:</span>
+                    <input type="range" id="tm-qr-logo-size" min="5" max="40" value="40" style="width: 110px;" title="logo size as a percentage of the symbol width; it is always held to what the error correction can recover, so the default starts at the largest safe size">
+                    <span id="tm-qr-logo-size-val">40%</span>
+                    <span>padding:</span>
+                    <select class="tm-select" id="tm-qr-logo-pad" style="width: 80px;" title="empty modules around the image">
+                      <option value="0">0</option>
+                      <option value="1" selected>1</option>
+                      <option value="2">2</option>
+                    </select>
+                    <label class="tm-checkbox-label" id="tm-qr-logo-ecc-wrap" title="QR only: use the highest error-correction level so the logo can be as large as possible"><input type="checkbox" id="tm-qr-logo-ecc" checked> ECC high</label>
+                  </span>
+                  <span id="tm-qr-logo-note" class="c-dim"></span>
+                </div>
                 <div class="tm-control-row" style="margin: 0; gap: 6px; flex-wrap: wrap; align-items: center;">
                   <button type="button" class="tm-btn" id="tm-qr-dl-png">download PNG</button>
                   <select class="tm-select" id="tm-qr-png-size" style="width: 140px;" title="PNG download resolution (max 4000x4000 or adjusted width/height for rectangular)">
@@ -2011,6 +2052,111 @@
           if (mailmarkOptsRow) mailmarkOptsRow.style.display = (type === 'mailmark') ? 'flex' : 'none';
         };
 
+        const logoFileInput = document.getElementById('tm-qr-logo-file');
+        const logoPickBtn = document.getElementById('tm-qr-logo-pick');
+        const logoClearBtn = document.getElementById('tm-qr-logo-clear');
+        const logoNameEl = document.getElementById('tm-qr-logo-name');
+        const logoOptsEl = document.getElementById('tm-qr-logo-opts');
+        const logoSizeInput = document.getElementById('tm-qr-logo-size');
+        const logoSizeVal = document.getElementById('tm-qr-logo-size-val');
+        const logoPadSelect = document.getElementById('tm-qr-logo-pad');
+        const logoEccCheck = document.getElementById('tm-qr-logo-ecc');
+        const logoEccWrap = document.getElementById('tm-qr-logo-ecc-wrap');
+        const logoNoteEl = document.getElementById('tm-qr-logo-note');
+
+        const refreshLogoUi = (type, res, opts) => {
+          const has = !!this.qrLogo;
+          const sup = window.TextEngine.logoSupport(type);
+          if (logoNameEl) logoNameEl.textContent = has ? this.qrLogo.name : '';
+          if (logoClearBtn) logoClearBtn.style.display = has ? '' : 'none';
+          if (logoOptsEl) logoOptsEl.style.display = has ? 'inline-flex' : 'none';
+          if (logoEccWrap) logoEccWrap.style.display = type === 'qr' ? '' : 'none';
+          if (logoSizeVal && logoSizeInput) logoSizeVal.textContent = logoSizeInput.value + '%';
+          if (!logoNoteEl) return;
+          if (!sup.supported) {
+            logoNoteEl.textContent = (has ? 'logo not applied: ' : 'no logo for this symbology: ') + sup.reason;
+            return;
+          }
+          if (!has) {
+            logoNoteEl.textContent = 'optional centre image; the error correction rebuilds the hidden modules';
+            return;
+          }
+          if (res.error) {
+            logoNoteEl.textContent = 'logo will be applied once the code generates';
+            return;
+          }
+          const w = res.width || res.size, h = res.height || res.size;
+          const plan = window.TextEngine.getLogoPlan(type, w, h, res.ecc ? res.ecc.ordinal : 0, opts.logo || {});
+          if (!plan.ok) {
+            logoNoteEl.textContent = 'logo not applied: ' + plan.reason;
+          } else {
+            logoNoteEl.textContent = `hides ${(plan.coverage * 100).toFixed(1)}% of the modules; the safe limit here is ${(plan.maxCoverage * 100).toFixed(1)}%` +
+              (plan.clamped ? ' (size reduced to fit)' : '') + '. test-scan before printing';
+          }
+        };
+
+        const readLogoFile = (file) => {
+          if (!file) return;
+          if (!/^image\//.test(file.type)) return this.setStatus('logo must be an image file');
+          if (file.size > 8 * 1024 * 1024) return this.setStatus('logo image is too large (max 8 MB)');
+          const reader = new FileReader();
+          reader.onerror = () => this.setStatus('could not read that file');
+          reader.onload = () => {
+            const src = String(reader.result);
+            const img = new Image();
+            img.onerror = () => this.setStatus('could not decode that image');
+            img.onload = () => {
+              const nw = img.naturalWidth || 256;
+              const nh = img.naturalHeight || 256;
+              const finish = (href, image, w, h) => {
+                this.qrLogo = { href, image, width: w, height: h, name: file.name };
+                this.setStatus('logo loaded: ' + file.name);
+                updateLiveQr();
+              };
+              const MAX = 1024;
+              if (file.type !== 'image/svg+xml' && Math.max(nw, nh) > MAX) {
+                // keep the embedded copy (and the SVG file) a sensible size
+                const k = MAX / Math.max(nw, nh);
+                const cw = Math.max(1, Math.round(nw * k));
+                const ch = Math.max(1, Math.round(nh * k));
+                const c = document.createElement('canvas');
+                c.width = cw;
+                c.height = ch;
+                c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+                const href = c.toDataURL(file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92);
+                const small = new Image();
+                small.onload = () => finish(href, small, cw, ch);
+                small.src = href;
+              } else {
+                finish(src, img, nw, nh);
+              }
+            };
+            img.src = src;
+          };
+          reader.readAsDataURL(file);
+        };
+
+        if (logoPickBtn && logoFileInput) {
+          logoPickBtn.addEventListener('click', () => logoFileInput.click());
+          logoFileInput.addEventListener('change', () => {
+            readLogoFile(logoFileInput.files && logoFileInput.files[0]);
+            logoFileInput.value = '';
+          });
+        }
+        if (logoClearBtn) {
+          logoClearBtn.addEventListener('click', () => {
+            this.qrLogo = null;
+            this.setStatus('logo removed');
+            updateLiveQr();
+          });
+        }
+        [logoSizeInput, logoPadSelect, logoEccCheck].forEach(el => {
+          if (el) {
+            el.addEventListener('input', () => updateLiveQr());
+            el.addEventListener('change', () => updateLiveQr());
+          }
+        });
+
         const updateLiveQr = () => {
           if (!window.TextEngine) return;
           const type = typeSelect ? typeSelect.value : 'qr';
@@ -2096,9 +2242,11 @@
             if (mailmarkTypeSelect && mailmarkTypeSelect.value !== 'auto') opts.type = mailmarkTypeSelect.value;
           }
 
+          this.applyQrLogo(type, opts);
           const res = window.TextEngine.generate2DCode(content, type, opts);
 
           if (res.error) {
+            refreshLogoUi(type, res, opts);
             if (metaEl) metaEl.textContent = 'Error: ' + res.error;
             if (svgWrap) svgWrap.innerHTML = `<span style="color:#ff5555;font-size:0.8rem;padding:6px;display:block;">${escapeHTML(res.error)}</span>`;
             return;
@@ -2110,6 +2258,7 @@
             svgWrap.innerHTML = svgXml;
             svgWrap.style.background = lightColor;
           }
+          refreshLogoUi(type, res, opts);
           if (metaEl) {
             if (type === 'qr') {
               metaEl.textContent = `QR Ver ${res.version} (${res.size}x${res.size}) | ${res.eccName} | Mask ${res.mask}`;
@@ -2251,6 +2400,7 @@
               }
             }
 
+            this.applyQrLogo(type, opts);
             const canvas = window.TextEngine.generate2DCodeCanvas(content, type, opts);
             if (!canvas) return this.setStatus('failed to generate PNG image');
             const dataUrl = canvas.toDataURL ? canvas.toDataURL('image/png') : '';
@@ -2305,6 +2455,7 @@
               if (hxParseCheck && hxParseCheck.checked) opts.parsefnc = true;
             }
 
+            this.applyQrLogo(type, opts);
             const svgXml = window.TextEngine.generate2DCodeSvg(content, type, opts);
             const blob = new Blob([svgXml], { type: 'image/svg+xml;charset=utf-8' });
             const url = URL.createObjectURL(blob);
@@ -2407,6 +2558,7 @@
               if (hxParseCheck && hxParseCheck.checked) opts.parsefnc = true;
             }
 
+            this.applyQrLogo(type, opts);
             const svgXml = window.TextEngine.generate2DCodeSvg(content, type, opts);
             navigator.clipboard.writeText(svgXml).then(() => {
               this.setStatus('copied SVG XML to clipboard');
@@ -5958,6 +6110,7 @@ bytes      : ${stats.bytes}${queryStr}${freqStr}\n\n=== original text ===\n` + t
             }
 
             const cleanText = text.trim() || ' ';
+            this.applyQrLogo(type, opts);
             const codeRes = window.TextEngine.generate2DCode(cleanText, type, opts);
             if (codeRes.error) {
               this.setStatus('2D Code Error: ' + codeRes.error);

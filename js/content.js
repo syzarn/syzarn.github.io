@@ -71,7 +71,11 @@
         id: 'brac-microfinance', modified: 'Nov  1 09:00',
         org: 'BRAC Microfinance', role: 'Research Fellow (Implementation) [Part-time]',
         duration: 'November 2026 – Present',
-        bullets: []
+        bullets: [
+          'Conduct household surveys, structured interviews and field data collection on digital tools for the Research & Insight unit.',
+          'Follow research protocols and guidelines to keep data accurate, high quality and ethically compliant.',
+          'Engage respectfully with community members, report progress regularly to the research team, and apply BRAC’s safeguarding standards in the field.'
+        ]
       },
       {
         id: 'sarangsho', modified: 'Oct 25 11:10', org: 'Sarangsho (Dhaka)', role: 'Research Intern',
