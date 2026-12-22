@@ -31,13 +31,13 @@
       }
       return JSON.parse('"'+text+'"');
     }
-    define('escape','string escaping',category,'Convert string contents without surrounding quotes. HTML and XML handle the five predefined entities and numeric references.',
+    define('escape','string escaping',category,'convert string contents without surrounding quotes. HTML and XML handle the five predefined entities and numeric references.',
       '[html|xml|js|json] [encode|decode] [text]',{
         format:select('format',['html','xml','js','json']), mode:select('action',['encode','decode'])
       },escapeText,['format','mode']);
 
     let markdown;
-    define('markdown','Markdown editor',category,'Live preview with synchronized scrolling. Raw HTML is escaped and remote images stay unloaded in preview. Run to export HTML.',
+    define('markdown','Markdown editor',category,'live preview with synchronized scrolling. raw HTML is escaped and remote images stay unloaded in preview. run to export HTML.',
       '[source]  ·  markdown --ui', {live:input('live preview',true,'checkbox')}, async text=>{
         if (!markdown) {
           const Markdown=await load('markdown');
@@ -66,7 +66,7 @@
       if (to==='json') return JSON.stringify(value,null,2);
       return (await load(to)).stringify(value).trimEnd();
     }
-    define('yaml','YAML · JSON · TOML',category,'Convert a single configuration document. Serialization replaces comments and original formatting.',
+    define('yaml','YAML · JSON · TOML',category,'convert a single configuration document. serialization replaces comments and original formatting.',
       '[yaml|json|toml] [json|yaml|toml] [source]',{
         from:select('from',['yaml','json','toml']),to:select('to',['json','yaml','toml'])
       },convert,['from','to']);
@@ -92,7 +92,7 @@
       return table('Against '+lib.formatHex(bg)+' · '+contrast.toFixed(2)+':1 · sRGB · WCAG text contrast',
         ['Hex','RGB','HSL','Contrast','Text'],rows);
     }
-    define('color','color & contrast',category,'Convert an opaque CSS color and compare palette colors with a background.',
+    define('color','color & contrast',category,'convert an opaque CSS color and compare palette colors with a background.',
       '[--background white] [--scheme complement|triad|analogous|shades] [color]',{
         background:input('background','#ffffff'),scheme:select('palette',['complement','triad','analogous','shades'])
       },palette);
@@ -114,7 +114,7 @@
       }
       return table(expression+' · '+zone,['Run','Local time','UTC'],rows);
     }
-    define('cron','cron schedule builder',category,'Use the five fields with an empty editor or paste a cron expression in the editor. Preview only.',
+    define('cron','cron schedule builder',category,'use the five fields with an empty editor or paste a cron expression in the editor. preview only.',
       '[--zone UTC] [--start ISO-date] [--count 5] ["minute hour day month weekday"]',{
         ...Object.fromEntries(cronFields.map((key,i)=>[key,input(key,i===0?'0':'*')])),
         zone:input('time zone','UTC'),start:input('after (ISO date)'),count:input('runs',5,'number')
@@ -169,7 +169,7 @@
       }
       return csv(JSON.stringify(rows),{from:'json',to});
     }
-    define('table','table converter',category,'Convert rectangular tables with a header. Use simple LaTeX tabular with l, c or r columns.',
+    define('table','table converter',category,'convert rectangular tables with a header. use simple LaTeX tabular with l, c or r columns.',
       '[csv|markdown|html|latex] [markdown|csv|html|latex] [table]',{
         from:select('from',['csv','markdown','html','latex']),to:select('to',['markdown','csv','html','latex'])
       },convertTable,['from','to']);

@@ -38,15 +38,15 @@
       return table('Total '+sum+' · '+items.length+' letters'+(ignored.length?' · ignored '+[...new Set(ignored)].join(' '):''),
         ['Letter','Counted as','Value'],items);
     }
-    define('abjad','حساب الجمل · abjad',category,'Eastern Abjad values. Alif variants count as alif, ى as ي and ة as ه.',
+    define('abjad','حساب الجمل · abjad',category,'eastern Abjad values. alif variants count as alif, ى as ي and ة as ه.',
       '[Arabic text]',{},text=>number(text,'abjad'));
-    define('gematria','גימטריה · gematria',category,'Sum Hebrew letters with standard or extended final-letter values.',
+    define('gematria','גימטריה · gematria',category,'sum Hebrew letters with standard or extended final-letter values.',
       '[standard|gadol] [Hebrew text]',{mode:select('values',['standard','gadol'])},
       (text,{mode})=>number(text,mode==='gadol'?'gadol':'gematria'),['mode']);
-    define('isopsephy','ἰσοψηφία · isopsephy',category,'Greek letter values including digamma, stigma, koppa and sampi. Ignores accents and breathing marks.',
+    define('isopsephy','ἰσοψηφία · isopsephy',category,'Greek letter values including digamma, stigma, koppa and sampi. ignores accents and breathing marks.',
       '[Greek text]',{},text=>number(text,'isopsephy'));
     const systemsList=['roman','abjad','gematria','isopsephy'];
-    define('chronogram','inscription dates',category,'Sum numeral letters per line as candidate years. Roman mode adds uppercase MDCLXVI, without subtraction. No era is inferred.',
+    define('chronogram','inscription dates',category,'sum numeral letters per line as candidate years. Roman mode adds uppercase MDCLXVI, without subtraction. no era is inferred.',
       '[roman|abjad|gematria|isopsephy] [--all] [inscription]',{
         system:select('system',systemsList),all:input('include lowercase Roman letters',false,'checkbox')
       },(text,{system,all})=>table('Possible years · confirm which letters the inscription emphasizes',
@@ -59,7 +59,7 @@
     const latin=[...'fuþarkgwhnijïpzstbemlŋdo'];
     const toRunes=new Map(latin.map((c,i)=>[c,runes[i]]));
     const fromRunes=new Map(runes.map((c,i)=>[c,latin[i]]));
-    define('runic','Elder Futhark',category,'Letter transliteration, not a translation. th, ng and ei stand for þ, ŋ and ï. Unmapped characters remain unchanged.',
+    define('runic','Elder Futhark',category,'letter transliteration, not a translation. th, ng and ei stand for þ, ŋ and ï. unmapped characters remain unchanged.',
       '[encode|decode] [text]',{mode:select('direction',['encode','decode'])},(text,{mode})=>{
         if(mode==='decode') return [...text].map(c=>fromRunes.get(c)||c).join('');
         return text.replace(/th|ng|ei|[a-zþŋï]/giu,c=>{
@@ -69,7 +69,7 @@
       },['mode']);
     const ligatures={'ffi':'ﬃ','ffl':'ﬄ','ff':'ﬀ','fi':'ﬁ','fl':'ﬂ','ſt':'ﬅ','st':'ﬆ','ae':'æ','oe':'œ','AE':'Æ','OE':'Œ'};
     const expand=Object.fromEntries(Object.entries(ligatures).map(([k,v])=>[v,k.replaceAll('ſ','s')]));
-    define('palaeo','historical typography',category,'Apply Latin ligatures and optional medial long s. Expansion also maps æ and œ to digraphs. Editorial approximation.',
+    define('palaeo','historical typography',category,'apply Latin ligatures and optional medial long s. expansion also maps æ and œ to digraphs. editorial approximation.',
       '[apply|expand] [--longs] [text]',{mode:select('action',['apply','expand']),longs:input('medial long s',false,'checkbox')},
       (text,{mode,longs})=>{
         if(mode==='expand') return text.replace(/[ﬀﬁﬂﬃﬄﬅﬆæœÆŒſ]/g,c=>expand[c]||'s');
@@ -78,7 +78,7 @@
       },['mode']);
 
     const normalizeReading=text=>text.toLowerCase().replace(/[₀-₉]/g,d=>String(d.charCodeAt(0)-0x2080)).replaceAll('sz','š');
-    define('cuneiform','cuneiform sign catalog',category,'Search sign names, readings, glyphs or U+ codes. Choose a sign to insert it. Leave search blank to browse.',
+    define('cuneiform','cuneiform sign catalog',category,'search sign names, readings, glyphs or U+ codes. choose a sign to insert it. leave search blank to browse.',
       '[query]',{query:input('search signs')},async (text,{query})=>{
         const {signs}=await load('signs');
         const q=normalizeReading(query||text).trim();
@@ -114,7 +114,7 @@
       if (depth) throw Error('Unclosed group');
       return result;
     }
-    define('hieroglyph','Egyptian sign composer',category,'Browse Gardiner codes or compose A1-D36, A1:D36 (vertical) or A1*D36 (horizontal). Grouping depends on font support.',
+    define('hieroglyph','Egyptian sign composer',category,'browse Gardiner codes or compose A1-D36, A1:D36 (vertical) or A1*D36 (horizontal). grouping depends on font support.',
       '[search|compose] [codes or query]',{mode:select('mode',['search','compose']),query:input('search signs')},
       async (text,{mode,query})=>{
         const {codes}=await load('signs');

@@ -44,7 +44,7 @@
       return {...page(bytes,start,length),kind:'hex',bytes,start,length,page,parseHex,ascii,dump,
         filename:'edited-'+(opts.file?.name || 'bytes.bin')};
     }
-    define('hex','binary hex editor',category,'View bytes, edit a row or overwrite bytes at a decimal offset. Download the edited copy to keep changes.',
+    define('hex','binary hex editor',category,'view bytes, edit a row or overwrite bytes at a decimal offset. download the edited copy to keep changes.',
       '[--format hex] [--offset N] [--length N] [--patch "FF 00"] [input]',{
         file,format,offset:input('offset',0,'number'),length:input('bytes per page',256,'number'),patch:input('overwrite (hex)')
       },view);
@@ -78,7 +78,7 @@
       }
       return table(bytes.length+' bytes · prefix '+dump(bytes.subarray(0,16)),['Type','MIME','Extension','Basis'],rows);
     }
-    define('filetype','file signature & MIME',category,'Identify possible formats from bytes. Ambiguous signatures can match multiple formats.',
+    define('filetype','file signature & MIME',category,'identify possible formats from bytes. ambiguous signatures can match multiple formats.',
       '[--format hex] [input]',{file,format},identify);
 
     // Reassemble original image segments without re-encoding pixels.
@@ -199,7 +199,7 @@
       return report;
     }
     define('metadata','image & document metadata',category,
-      'Inspect or remove JPEG APP1/APP13/comments, PNG text/EXIF/time, PDF document Info/XMP or Office document properties. Other data can remain. Removal may affect image orientation or document signatures.',
+      'inspect or remove JPEG APP1/APP13/comments, PNG text/EXIF/time, PDF document Info/XMP or Office document properties. other data can remain. removal may affect image orientation or document signatures.',
       '[inspect|remove] [--format hex] [input]  ·  remove returns hex, --ui for file download',{file,format,mode:select('action',['inspect','remove'])},metadata,['mode']);
   }
 })();

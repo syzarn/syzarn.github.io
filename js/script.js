@@ -50,6 +50,7 @@
     console.warn('LocalStorage unavailable:', e);
   }
 
+  const manual = window.TextEngine.manual;
   const terminalContainer = document.getElementById('terminal-container');
   const terminal = document.getElementById('terminal');
   const terminalHistory = document.getElementById('terminal-history');
@@ -269,162 +270,32 @@
             'linguistics.txt': {
               type: 'file',
               date: 'Aug 20 14:08',
-              content: `HISTORICAL LINGUISTICS & PHILOLOGY SUITE
-============================================================
-• longs / long-s              : Historical long S (ſ) typography converter (EN, FR, DE, ES, IT)
-• bijoy / mjcdi               : Bijoy (ANSI) ⇄ Unicode Bengali converter
-• unaccent                    : Diacritic & accent stripper
-• case                        : Multi-format orthographic case converter
-• unicode                     : Unicode codepoints & entity encoder`
+              content: manual.directory('language and historical writing', ["longs","bijoy","unaccent","case","unicode","inspect","jukto","bnroman","bnphonetic","translit","ipa","runic","palaeo","cuneiform","hieroglyph"])
             },
             'encoding-tools.txt': {
               type: 'file',
               date: 'Aug 20 14:05',
-              content: `ENCODING & WEB UTILITIES (encoding.js integration)
-============================================================
-• urlencode / urldecode     : Percent-encoding (%xx) for URIs (UTF-8, SJIS, EUC-JP)
-• base64 / b64              : Base64 encoding & decoding (base64 -d to decode)
-• detect-encoding / chardet : Detect character encoding (UTF-8, SJIS, EUC-JP, JIS, ASCII, UTF-16)
-• iconv / reencode          : Convert character encoding between formats (iconv -t SJIS)
-• zenkaku / hankaku / kana  : Full-width / half-width and Hiragana / Katakana conversion
-• punycode / idn            : International Domain Name & Punycode (RFC 3492/5891) converter`
+              content: manual.directory('encoding and web utilities', ["url","base64","iconv","zenkaku","punycode","escape","binary","mojibake"])
             },
             'README.txt': {
               type: 'file',
               date: 'Aug 20 14:00',
-              content: `TEXT MANIPULATION & UTILITY SUITE
-============================================================
-All text-manipulation utilities are integrated into rsh.
-You can run them directly as shell commands, pipe them together,
-or launch the interactive visual workbench with 'textmanip ui'.
-
-Quick Commands:
-• inspect     : Graphemes, code points, scripts, encodings and Unicode properties
-• normalize   : Unicode NFC, NFD, NFKC and NFKD
-• invisible   : Report, reveal or remove hidden characters
-• numerals    : Convert numeral systems and Roman numerals
-• base        : Convert signed integers between bases 2–36
-• timestamp   : Unix timestamps, ISO dates and time zones
-• json        : Format, minify, validate and explore JSON
-• csv         : Convert CSV, TSV, JSON and HTML tables
-• regex       : Test patterns and display captures
-• hash        : SHA-256, SHA-384 and SHA-512 checksums
-• uuid        : Generate and inspect UUIDs
-• jukto       : Inspect, split or compose Bengali conjuncts
-• ngram       : Count overlapping word and character sequences
-• kwic        : View keywords in context
-• similarity  : Compare text using edit distance, Jaccard and cosine similarity
-• confusable  : Find mixed scripts and Unicode lookalikes
-• script      : Count characters by writing system
-• bidi        : Inspect directional controls and visual order
-• mojibake    : Detect or repair misread UTF-8 sequences
-• collate     : Sort lines by locale
-• ipa         : Explore IPA symbols, bilingual labels and recordings
-• fontinfo    : Inspect font metadata and OpenType features
-• glyph       : Check font coverage by character or Unicode block
-• banglanum   : Spell numbers in Bengali
-• currency    : Write taka and paisa in Bengali or English
-• bnclean     : Clean Bengali punctuation and spacing
-• bnroman     : Romanize Bengali spelling
-• bnphonetic  : Type Bengali with Avro Phonetic
-• bnsort      : Sort lines in Bengali dictionary order
-• bnmeter     : Estimate syllable and metre counts
-• corpus      : Profile vocabulary and word frequencies
-• align       : Pair parallel texts by line or sentence length
-• citation    : Format a single-author book citation
-• footnote    : Extract, convert and renumber notes
-• cleanocr    : Repair OCR line wraps and ligatures
-• chronology  : Calculate intervals across BCE and CE
-• calendar    : Convert Gregorian, Julian, Bengali and Hijri dates
-• translit    : Transliterate between scripts
-• hex         : Inspect and edit binary files
-• filetype    : Identify signatures and MIME types
-• metadata    : Inspect metadata or save a cleaned copy
-• escape      : Escape and unescape HTML, XML, JavaScript and JSON strings
-• markdown    : Edit Markdown with a live preview
-• yaml        : Convert YAML, TOML and JSON
-• color       : Convert colors, build palettes and check contrast
-• cron        : Build a schedule and preview upcoming runs
-• table       : Convert Markdown, HTML, LaTeX and CSV tables
-• abjad       : Sum Arabic letter values
-• gematria    : Sum Hebrew letter values
-• isopsephy   : Sum Greek letter values
-• chronogram  : Read inscription dates from numeral letters
-• cuneiform   : Search signs and readings
-• hieroglyph  : Browse Gardiner signs and compose hieroglyphs
-• runic       : Transliterate Elder Futhark
-• palaeo      : Apply or expand historical ligatures
-• count       : Character, word, sentence, line & frequency analysis
-• replace     : Find and replace with regex / literal support
-• case        : Letter case converter (upper, lower, title, camel, snake, etc.)
-• unaccent    : Strip diacritics and accents
-• longs       : Historical long S (ſ) typography converter (EN, FR, DE, ES, IT)
-• trim        : Remove unwanted and duplicate spaces
-• prefix/sfx  : Add prefix and/or suffix to each line
-• wrap        : Add or remove line breaks, word wrap at width
-• join        : Join lines with custom delimiter / merge columns
-• uniq        : Deduplicate lines
-• compact     : Remove empty and whitespace-only lines
-• filter      : Remove lines containing or not containing patterns
-• sort        : Sort lines (alphabetical, natural, length, random, column)
-• seq         : Generate number sequences
-• nl          : Number each line
-• binary      : 8-bit binary text encoder / decoder
-• disemvowel  : Remove vowels and lookup word roots
-• encrypt     : AES-GCM encryption / decryption
-• rev         : Reverse characters, words, letters, or upside-down text
-• rot13       : ROT13 and Caesar cipher
-• scramble    : Scramble and descramble words
-• comb        : Mathematical combination generator
-• perm        : Mathematical permutation generator
-• rng         : Random number generator
-• randstr     : Random string generator
-• shuffle     : Randomize string or delimited elements
-• cut         : Extract delimited columns
-• unicode     : Unicode entity encoder (HTML, Hex, UTF-16, C-escapes)
-• bijoy       : Bijoy (ANSI) ⇄ Unicode Bengali converter
-• textmanip   : Master utility suite & Workbench launcher ('textmanip ui')`
+              content: manual.directory('tools and workbench commands')
             },
             'ciphers.txt': {
               type: 'file',
               date: 'Aug 20 14:00',
-              content: `CIPHERS & OBFUSCATION TOOLS
-============================================================
-• rot13 [text]                     : ROT13 cipher
-• caesar -n 7 [text]               : Caesar shift cipher (shift N)
-• binary -e "Hello"                : Text to 8-bit binary
-• binary -d "01001000 01101001"    : Binary to text
-• encrypt -p secret "My Data"      : AES-GCM encryption
-• decrypt -p secret "<ciphertext>" : AES-GCM or legacy TEA decryption
-• disemvowel "Hello World"         : Strip vowels
-• scramble "Computer Science"      : Internal word letter scrambler`
+              content: manual.directory('ciphers and obfuscation', ["rot13","binary","encrypt","disemvowel","scramble"])
             },
             'generators.txt': {
               type: 'file',
               date: 'Aug 20 14:00',
-              content: `GENERATORS & RANDOMIZERS
-============================================================
-• seq 1 100                        : Generate sequence 1 to 100
-• seq 1 10 2 --pad                 : Stepped zero-padded sequence
-• rng -n 5 -min 10 -max 99         : Generate 5 random numbers
-• randstr -n 3 -l 16               : Generate 3 random 16-char strings
-• comb -k 2 a b c d                : Combinations of size 2
-• perm a b c                       : Permutations of items
-• shuffle "apple banana orange"    : Randomize list items`
+              content: manual.directory('generators and randomizers', ["seq","rng","randstr","comb","perm","shuffle","uuid"])
             },
             'line-tools.txt': {
               type: 'file',
               date: 'Aug 20 14:00',
-              content: `LINE PROCESSING & FILTERS
-============================================================
-• sort -n file.txt                 : Natural numeric sort
-• sort -l file.txt                 : Sort lines by length
-• uniq file.txt                    : Deduplicate lines
-• filter -v "error" file.txt       : Exclude lines with "error"
-• nl -w 3 -s ". " file.txt         : Number each line
-• prefix "> " file.txt             : Prefix lines with blockquote
-• join -d ", " file.txt            : Join lines with comma
-• wrap --width 60 file.txt         : Word-wrap lines at 60 chars`
+              content: manual.directory('line processing and filters', ["sort","collate","bnsort","uniq","compact","filter","nl","prefix","join","wrap","cut"])
             }
           }
         },
@@ -903,10 +774,11 @@ Volume  : ${vol}%`;
       usage: 'textmanip [ui | list | <tool_name> [args...]]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'textmanip: text engine not loaded';
+        if (args[0] === 'help' && args[1]) return manual.render(args[1], 'help');
         if (args.length === 0 || args[0] === 'list' || args[0] === 'help') {
           let out = '<div class="tool-result-box">';
           out += '<div class="tool-result-header">text manipulation suite</div>';
-          out += '<div class="c-dim" style="margin-bottom:8px;">type <span class="c-accent">textmanip ui</span> or <span class="c-accent">text-tools</span> to launch the interactive workbench.<br>all tools can be used directly as CLI commands and in pipelines (<span class="c-user">|</span>).</div>';
+          out += '<div class="c-dim" style="margin-bottom:8px;">select a name for its manual or run <span class="c-accent">tm ui count</span> to open a tool. use <span class="c-accent">man count</span> for a detailed example.</div>';
 
           const cats = {};
           window.TextEngine.toolsCatalog.forEach(t => {
@@ -917,7 +789,7 @@ Volume  : ${vol}%`;
           for (const [cat, tools] of Object.entries(cats)) {
             out += `<div class="c-user ansi-bold" style="margin-top:6px;">${escapeHTML(cat)}:</div>`;
             tools.forEach(t => {
-              out += `<div>  <span class="c-accent ansi-bold">${t.id.padEnd(12, ' ')}</span> <span class="c-file">${escapeHTML(t.name)}</span> - <span class="c-dim">${escapeHTML(t.desc)}</span></div>`;
+              out += `<div>  <span class="c-accent ansi-bold">${manual.link(t.id)}</span> <span class="c-file">${escapeHTML(t.name)}</span> - <span class="c-dim">${escapeHTML(manual.topic(t.id, commands).summary)}</span></div>`;
             });
           }
 
@@ -933,7 +805,7 @@ Volume  : ${vol}%`;
           return '<span class="c-accent">opened text manipulation workbench. press [esc] or click close to exit.</span>';
         }
 
-        if (commands[subCmd]) {
+        if (Object.hasOwn(commands, subCmd)) {
           return commands[subCmd].exec(args.slice(1), stdin);
         }
 
@@ -969,9 +841,19 @@ Volume  : ${vol}%`;
       }
     },
 
+    icon: {
+      desc: 'design layered app icons and export icon sets',
+      usage: 'icon [--ui]',
+      exec(args) {
+        if (args.length && (args.length !== 1 || args[0] !== '--ui')) return 'usage: icon [--ui]';
+        textManipWorkbench.open('icon');
+        return 'opened icon studio.';
+      }
+    },
+
     invoice: {
       desc: 'client-side vector invoice & receipt generator with multiple templates and barcode support',
-      usage: 'invoice [--ui] [modern | thermal | classic | vintage | tractor | erp | mushak | retail | supermarket] [doc_number]',
+      usage: 'invoice [modern | thermal | classic | vintage | tractor | erp | mushak | retail | supermarket] [doc_number]',
       exec(args, stdin) {
         textManipWorkbench.open('invoice', '');
         if (args && args.length > 0 && window.InvoiceGenerator) {
@@ -1004,7 +886,7 @@ Volume  : ${vol}%`;
 
     prescription: {
       desc: 'client-side medical prescription & clinical pad generator with Ibn Sina standard and vector PDF export',
-      usage: 'prescription [--ui] [ibn-sina | minimal | sample | new]',
+      usage: 'prescription [ibn-sina | minimal | sample | new]',
       exec(args, stdin) {
         textManipWorkbench.open('prescription', '');
         if (args && args.length > 0 && window.PrescriptionGenerator) {
@@ -1043,21 +925,7 @@ Volume  : ${vol}%`;
         if (!engine) return 'decayfmt: decayfmt engine not available';
 
         if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
-          let out = '<div class="tool-result-box">';
-          out += '<div class="tool-result-header">decayfmt — entropy as a file format</div>';
-          out += '<div class="c-dim" style="margin-bottom:8px;">a file format where opening a file permanently corrupts it. every read destroys a little more.<br>two file types: <span class="c-accent">.idcy&lt;x&gt;</span> (images) and <span class="c-accent">.tdcy&lt;x&gt;</span> (text), where x is the instability parameter.<br>formula: <span class="c-accent">p = 1 - e^(-x/10)</span> per byte per open.</div>';
-          out += '<div class="c-user ansi-bold" style="margin-top:6px;">usage:</div>';
-          out += '<div>  <span class="c-accent">decayfmt --ui</span>                           : launch interactive workbench (simulator + file decayer)</div>';
-          out += '<div>  <span class="c-accent">decayfmt open &lt;file.tdcyX&gt; [-n N]</span>       : open & corrupt decayfmt file in-place on disk</div>';
-          out += '<div>  <span class="c-accent">decayfmt encode -i &lt;in&gt; -o &lt;out.tdcyX&gt;</span> : encode pristine source file into decayfmt</div>';
-          out += '<div>  <span class="c-accent">decayfmt corrupt [text] [-x X] [-n N]</span>       : compound-decay text via terminal or pipeline (|)</div>';
-          out += '<div class="c-user ansi-bold" style="margin-top:6px;">examples:</div>';
-          out += '<div>  <span class="c-dim">decayfmt open manifesto.tdcy3</span></div>';
-          out += '<div>  <span class="c-dim">decayfmt open warning.tdcy8</span></div>';
-          out += '<div>  <span class="c-dim">echo "entropy in action" | decayfmt -x 5 -n 2</span></div>';
-          out += '<div>  <span class="c-dim">decayfmt encode -i README.md -o readme.tdcy7</span></div>';
-          out += '</div>';
-          return out;
+          return manual.render('decayfmt');
         }
 
         if (args.includes('--ui') || args.includes('--gui') || args.includes('-u')) {
@@ -1215,19 +1083,19 @@ Volume  : ${vol}%`;
         if (flags.includes('-s') && !flags.includes('-l') && !flags.includes('-w')) return String(stats.sentences);
 
         let out = `<div class="tool-result-box">
-<div class="tool-result-header">Text Count Statistics</div>
-<div><span class="c-dim">Lines      :</span> <span class="c-accent">${stats.lines}</span></div>
-<div><span class="c-dim">Words      :</span> <span class="c-accent">${stats.words}</span></div>
-<div><span class="c-dim">Characters :</span> <span class="c-accent">${stats.characters}</span></div>
-<div><span class="c-dim">Sentences  :</span> <span class="c-accent">${stats.sentences}</span></div>
-<div><span class="c-dim">Bytes      :</span> <span class="c-accent">${stats.bytes}</span></div>`;
+<div class="tool-result-header">text count statistics</div>
+<div><span class="c-dim">lines      :</span> <span class="c-accent">${stats.lines}</span></div>
+<div><span class="c-dim">words      :</span> <span class="c-accent">${stats.words}</span></div>
+<div><span class="c-dim">characters :</span> <span class="c-accent">${stats.characters}</span></div>
+<div><span class="c-dim">sentences  :</span> <span class="c-accent">${stats.sentences}</span></div>
+<div><span class="c-dim">bytes      :</span> <span class="c-accent">${stats.bytes}</span></div>`;
 
         if (query) {
-          out += `<div><span class="c-dim">Occurrences of '${escapeHTML(query)}':</span> <span class="c-user ansi-bold">${stats.customQueryCount}</span></div>`;
+          out += `<div><span class="c-dim">occurrences of '${escapeHTML(query)}':</span> <span class="c-user ansi-bold">${stats.customQueryCount}</span></div>`;
         }
 
         if (stats.frequency && stats.frequency.length > 0) {
-          out += '<div class="c-user ansi-bold" style="margin-top:6px;">Word Frequency (Top 10):</div>';
+          out += '<div class="c-user ansi-bold" style="margin-top:6px;">word frequency (top 10):</div>';
           stats.frequency.slice(0, 10).forEach(item => {
             out += `<div class="c-dim">  ${escapeHTML(item.word).padEnd(16, ' ')} : <span class="c-file">${item.count}</span> (${item.percent}%)</div>`;
           });
@@ -1542,7 +1410,7 @@ Volume  : ${vol}%`;
 
     uniq: {
       desc: 'report or omit repeated duplicate lines',
-      usage: 'uniq [-i] [-e] [-c] [file/text...]',
+      usage: 'uniq [-i] [-e] [file/text...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'uniq: text engine not loaded';
         const flags = args.filter(a => a.startsWith('-'));
@@ -1567,7 +1435,7 @@ Volume  : ${vol}%`;
 
     compact: {
       desc: 'remove empty and whitespace-only lines',
-      usage: 'compact [--whitespace] [file/text...]',
+      usage: 'compact [--keep-whitespace] [file/text...]',
       exec(args, stdin) {
         if (!window.TextEngine) return 'compact: text engine not loaded';
         const flags = args.filter(a => a.startsWith('-'));
@@ -2430,15 +2298,7 @@ Volume  : ${vol}%`;
         const nonFlags = args.filter(a => !a.startsWith('-'));
 
         if (nonFlags.length === 0 && (stdin === undefined || stdin === null || stdin === '')) {
-          return `<div class="tool-result-box">
-<div class="tool-result-header">Text Difference Checker (diff)</div>
-<div><span class="c-accent ansi-bold">usage:</span></div>
-<div>  diff &lt;file1/text1&gt; &lt;file2/text2&gt;</div>
-<div>  cat file2.txt | diff file1.txt</div>
-<div>  diff --word &lt;file1&gt; &lt;file2&gt;</div>
-<div>  diff --ui</div>
-<div class="c-dim" style="margin-top:6px;">options: -w (ignore whitespace), -i (ignore case), -W/--word (word diff), -c/--char (char diff)</div>
-</div>`;
+          return manual.render('diff');
         }
 
         const ignoreWhitespace = flags.includes('-w') || flags.includes('--ignore-all-space') || flags.includes('--ignore-space-change');
@@ -2473,7 +2333,7 @@ Volume  : ${vol}%`;
 
         const diffRes = window.TextEngine.diffText(text1Str, text2Str, { mode, ignoreWhitespace, ignoreCase });
         let out = '<div class="tool-result-box">';
-        out += '<div class="tool-result-header">Text Difference Checker (diff)</div>';
+        out += '<div class="tool-result-header">text difference checker (diff)</div>';
         out += diffRes.htmlReport;
         out += '</div>';
         return out;
@@ -2494,14 +2354,7 @@ Volume  : ${vol}%`;
       exec(args, stdin) {
         if (!window.TextEngine) return 'mapdiff: text engine not loaded';
         if (args.length === 0 && (stdin === undefined || stdin === null || stdin === '')) {
-          return `<div class="tool-result-box">
-<div class="tool-result-header">JSON Map Difference Checker</div>
-<div><span class="c-accent ansi-bold">usage:</span></div>
-<div>  mapdiff &lt;file1/json1&gt; &lt;file2/json2&gt;</div>
-<div>  cat file2.json | mapdiff file1.json</div>
-<div>  mapdiff --ui</div>
-<div class="c-dim" style="margin-top:6px;">example: mapdiff '{"a": 1, "b": 2}' '{"b": 3, "c": 4}'</div>
-</div>`;
+          return manual.render('mapdiff');
         }
 
         if (args.includes('--ui') || args.includes('-u') || args.includes('--gui')) {
@@ -2539,7 +2392,7 @@ Volume  : ${vol}%`;
         }
 
         let out = '<div class="tool-result-box">';
-        out += '<div class="tool-result-header">JSON Map Difference Checker</div>';
+        out += '<div class="tool-result-header">JSON map difference checker</div>';
         out += diff.htmlReport;
         out += '</div>';
         return out;
@@ -2640,19 +2493,7 @@ Volume  : ${vol}%`;
           } else if (a === '-x' || a === '--keep-unknown') {
             keepUnknown = true;
           } else if (a === '-h' || a === '--help') {
-            return `<div class="tool-result-box">
-<div class="tool-result-header">Long S (ſ) Converter</div>
-<div class="c-dim" style="margin-bottom:6px;">Inserts the historical long s (ſ) into text based on language-specific orthography rules.</div>
-<div><span class="c-user ansi-bold">Usage:</span> longs [-l en|fr|de|es|it] [-x] [file/text...]</div>
-<div><span class="c-user ansi-bold">Options:</span></div>
-<div>  <span class="c-accent">-l, --lang &lt;lang&gt;</span> : Language code (en, fr, de, es, it - default: en)</div>
-<div>  <span class="c-accent">-x, --keep-unknown</span>  : Mark ambiguous German S with 'X'</div>
-<div>  <span class="c-accent">-u, --ui</span>            : Open interactive Visual Workbench</div>
-<div class="c-user ansi-bold" style="margin-top:6px;">Examples:</div>
-<div>  echo "Congress shall make no law..." | longs</div>
-<div>  longs -l de "Das ist ein Schloss und eine Ausstellung"</div>
-<div>  longs -l fr "Les enfants sans souci"</div>
-</div>`;
+            return manual.render('longs');
           } else if (!a.startsWith('-')) {
             textArgs.push(a);
           }
@@ -2660,13 +2501,7 @@ Volume  : ${vol}%`;
 
         const input = extractTextInput(textArgs, stdin);
         if (!input.text && input.isEmpty) {
-          return `<div class="tool-result-box">
-<div class="tool-result-header">Long S (ſ) Converter</div>
-<div class="c-dim" style="margin-bottom:6px;">Inserts the historical long s (ſ) into text based on classical orthography.</div>
-<div><span class="c-user ansi-bold">Usage:</span> longs [-l en|fr|de|es|it] [-x] [file/text...]</div>
-<div class="c-dim" style="margin-top:6px;">example: echo "Congress shall make no law..." | longs</div>
-<div class="c-dim">type <span class="c-accent">longs --help</span> for options or <span class="c-accent">longs --ui</span> to launch visual workbench.</div>
-</div>`;
+          return manual.render('longs');
         }
 
         return window.TextEngine.convertLongS(input.text, lang, keepUnknown);
@@ -2818,47 +2653,7 @@ Volume  : ${vol}%`;
 
         const input = extractTextInput(textArgs, stdin);
         if (!input.text && input.isEmpty) {
-          return `<div class="tool-result-box">
-<div class="tool-result-header">2D matrix generator</div>
-<div><span class="c-accent ansi-bold">usage:</span></div>
-<div class="c-dim">  qrcode [-t qr|microqr|rmqr|datamatrix|aztec|maxicode|dotcode|hanxin|mailmark] [-f ascii|svg|dataurl] [flags] [file/text...]</div>
-<div class="c-dim">  echo "https://syzarn.github.io" | qrcode</div>
-<div class="c-dim">  qrcode -t microqr -v M3 "12345678"</div>
-<div class="c-dim">  qrcode -t rmqr --rmqr-size R11x43 "RMQR-SAMPLE"</div>
-<div class="c-dim">  qrcode -t dotcode --ratio 2 "EIKHI-2002"</div>
-<div class="c-dim">  qrcode -t hanxin -e L3 "述而不作、信而好古"</div>
-<div class="c-dim">  qrcode -t mailmark "JGB 012100123412345678AB19XY1A 0             "</div>
-<div class="c-dim">  qrcode --ui "custom payload"</div>
-<div style="margin-top:6px;"><span class="c-accent ansi-bold">types & input restrictions:</span></div>
-<div class="c-dim">  qr          : UTF-8, Latin-1, binary, numeric, alphanumeric, Kanji (up to 7,089 digits / 2,953 bytes)</div>
-<div class="c-dim">  microqr     : Compact single-finder QR code (M1-M4, up to 35 digits / 15 bytes / 9 Kanji)</div>
-<div class="c-dim">  rmqr        : Rectangular Micro QR (32 sizes R7x43..R17x139, up to 361 digits / 150 bytes)</div>
-<div class="c-dim">  datamatrix  : Full ASCII (0-127), extended (128-255), UTF-8, binary (up to 3,116 digits / 1,555 bytes)</div>
-<div class="c-dim">  aztec       : Full 8-bit binary/ASCII (compact 1-4 layers, full 1-32 layers; up to 3,832 digits)</div>
-<div class="c-dim">  maxicode    : Mode 4 standard (93 chars), Mode 5 secure (77 chars), Mode 2/3 postal SCM</div>
-<div class="c-dim">  dotcode     : Full ASCII (0-127), extended (128-255), UTF-8, GS1 FNC1 (up to ~1,500+ chars/bytes)</div>
-<div class="c-dim">  hanxin      : Chinese (GB18030), full ASCII, Latin, digits, binary (84 versions up to 7,827 digits / 2,174 Chinese chars)</div>
-<div class="c-dim">  mailmark    : Royal Mail 2D Mailmark CMDM (Type 7 24x24, Type 9 32x32, Type 29 16x48, starting with 'JGB ')</div>
-<div style="margin-top:6px;"><span class="c-accent ansi-bold">common flags:</span></div>
-<div class="c-dim">  -t, --type &lt;type&gt;    : symbology type (qr, microqr, rmqr, datamatrix, aztec, maxicode, dotcode, hanxin, mailmark)</div>
-<div class="c-dim">  -f, --format &lt;fmt&gt;   : output format (ascii, full-ascii, svg, dataurl, raw)</div>
-<div class="c-dim">  -s, --scale &lt;N&gt;      : module pixel scale for image/canvas (default: 8)</div>
-<div class="c-dim">  --size &lt;N&gt;           : target PNG image size / max dimension (max: 4000)</div>
-<div class="c-dim">  -b, --border &lt;N&gt;     : quiet zone border modules (default: 2 for ascii, 4 for image)</div>
-<div class="c-dim">  --dark, --color &lt;hex&gt;: dark module color (default: #000000)</div>
-<div class="c-dim">  --light, --bg &lt;hex&gt;  : light module color (default: #ffffff)</div>
-<div class="c-dim">  --ui                 : launch interactive 2D matrix generator in workbench</div>
-<div style="margin-top:6px;"><span class="c-accent ansi-bold">type-specific flags:</span></div>
-<div class="c-dim">  QR Code     : -e, --ecc &lt;low|medium|quartile|high&gt;, --mask &lt;0-7&gt;, --no-boost</div>
-<div class="c-dim">  Micro QR    : -v, --version &lt;M1|M2|M3|M4&gt;, -e, --ecc &lt;L|M|Q&gt;, --mask &lt;0-3&gt;</div>
-<div class="c-dim">  rMQR Code   : --rmqr-size &lt;R7x43..R17x139&gt;, -e, --ecc &lt;M|H&gt;</div>
-<div class="c-dim">  Data Matrix : --shape &lt;square|rect&gt;, --parsefnc</div>
-<div class="c-dim">  Aztec Code  : --aztec-format &lt;compact|full&gt;, --layers &lt;1-32&gt;, --eclevel &lt;5-95&gt;</div>
-<div class="c-dim">  MaxiCode    : --mode &lt;2|3|4|5|6&gt;</div>
-<div class="c-dim">  DotCode     : --columns &lt;N&gt;, --rows &lt;N&gt;, --ratio &lt;N&gt;, --parsefnc, --fastfind</div>
-<div class="c-dim">  Han Xin Code/汉信码: -e, --ecc &lt;L1|L2|L3|L4&gt;, -v, --version &lt;1-84&gt;, --mask &lt;1-4&gt;, --parsefnc</div>
-<div class="c-dim">  Mailmark 2D : --mailmark-type &lt;7|9|29|auto&gt;</div>
-</div>`;
+          return manual.render('qrcode');
         }
 
         const opts = {
@@ -3045,7 +2840,7 @@ Volume  : ${vol}%`;
 
     aztec: {
       desc: 'generate 2D Aztec Code barcodes (compact/full 8-bit binary / ASCII up to 3,832 digits)',
-      usage: 'aztec [--format compact|full] [--layers N] [--eclevel 5-95] [-s scale] [-b border] [--ascii|--svg|--dataurl] [file/text...]',
+      usage: 'aztec [--aztec-format compact|full] [--layers N] [--eclevel 5-95] [-s scale] [-b border] [--ascii|--svg|--dataurl] [file/text...]',
       exec(args, stdin) {
         return commands.qrcode.exec(['-t', 'aztec', ...args], stdin);
       }
@@ -3214,62 +3009,7 @@ Volume  : ${vol}%`;
 
         const input = extractTextInput(textArgs, stdin);
         if (!input.text && input.isEmpty) {
-          return `<div class="tool-result-box">
-<div class="tool-result-header">barcode generator (1D, postal & stacked PDF417 barcodes)</div>
-<div><span class="c-accent ansi-bold">usage:</span></div>
-<div class="c-dim">  barcode [-f CODE128|EAN13|UPC|POSTNET|PLANET|onecode|rm4scc|kix|mailmark4s|mailmark2d|PDF417|CODE39|ITF14|pharmacode] [-w width] [-h height] [--size 4000] [file/text...]</div>
-<div class="c-dim">  echo "123456789012" | barcode -f EAN13</div>
-<div class="c-dim">  echo "90210" | barcode -f postnet</div>
-<div class="c-dim">  echo "12345678901" | barcode -f planet</div>
-<div class="c-dim">  echo "0123456709498765432101234567891" | barcode -f onecode</div>
-<div class="c-dim">  echo "LE28HS9Z" | barcode -f rm4scc</div>
-<div class="c-dim">  echo "1231FZ13XHS" | barcode -f kix</div>
-<div class="c-dim">  echo "11100010112345678AB19XY1A " | barcode -f mailmark4s</div>
-<div class="c-dim">  echo "JGB 012100123412345678AB19XY1A 0             " | barcode -f mailmark2d</div>
-<div class="c-dim">  echo "SECURE-PAYLOAD" | barcode -f pdf417 --columns 4 --eclevel 3</div>
-<div class="c-dim">  barcode --ui "HELLO-128"</div>
-<div style="margin-top:6px;"><span class="c-accent ansi-bold">formats & input restrictions:</span></div>
-<div class="c-dim">  CODE128 (auto) : Full ASCII 0-127 (auto A/B/C compaction)</div>
-<div class="c-dim">  CODE128A       : Uppercase A-Z, digits 0-9, punctuation, control chars (NO lowercase)</div>
-<div class="c-dim">  CODE128B       : ASCII printable 32-127 (mixed case letters, digits, symbols)</div>
-<div class="c-dim">  CODE128C       : Numeric digits ONLY (0-9), must be an EVEN number of digits</div>
-<div class="c-dim">  EAN-13         : Exactly 12 or 13 numeric digits (0-9)</div>
-<div class="c-dim">  EAN-8          : Exactly 7 or 8 numeric digits (0-9)</div>
-<div class="c-dim">  UPC (UPC-A)    : Exactly 11 or 12 numeric digits (0-9)</div>
-<div class="c-dim">  UPC-E          : 6, 7, or 8 numeric digits (0-9)</div>
-<div class="c-dim">  POSTNET        : USPS Postal 5 (ZIP), 9 (ZIP+4), or 11 (Delivery Point) numeric digits</div>
-<div class="c-dim">  PLANET         : USPS Postal tracking 11 or 13 numeric digits</div>
-<div class="c-dim">  OneCode (IMb)  : USPS Intelligent Mail 4-state 20, 25, 29, or 31 numeric digits</div>
-<div class="c-dim">  RM4SCC         : Royal Mail 4-State Customer Code alphanumeric (A-Z, 0-9)</div>
-<div class="c-dim">  KIX Code       : Royal Dutch TPG Post / PostNL 4-state alphanumeric (A-Z, 0-9)</div>
-<div class="c-dim">  Mailmark 4-S   : Royal Mail Mailmark 4-State C (22 chars) or L (26 chars), or 66/78 DAFT string</div>
-<div class="c-dim">  Mailmark 2D    : Royal Mail 2D Mailmark CMDM (Type 7, 9, 29) formatted with 'JGB ' prefix</div>
-<div class="c-dim">  CODE39         : Uppercase A-Z, digits 0-9, space, symbols (- . $ / + %)</div>
-<div class="c-dim">  CODE93         : Uppercase A-Z, digits 0-9, symbols (full ASCII via escapes)</div>
-<div class="c-dim">  ITF-14         : Exactly 13 or 14 numeric digits (0-9)</div>
-<div class="c-dim">  ITF            : Numeric digits ONLY (0-9), must be an EVEN number of digits</div>
-<div class="c-dim">  Pharmacode     : Numeric integer from 3 to 131070</div>
-<div class="c-dim">  Codabar        : Digits 0-9, symbols (- $ : / . +), start/stop (A, B, C, D)</div>
-<div class="c-dim">  MSI / 10 / 11  : Numeric digits ONLY (0-9)</div>
-<div class="c-dim">  PDF417         : Full ASCII, text, binary (up to 1,850 chars / 1,108 bytes; 1-30 cols, 3-90 rows)</div>
-<div style="margin-top:6px;"><span class="c-accent ansi-bold">flags:</span></div>
-<div class="c-dim">  -f, --format &lt;fmt&gt;    : Symbology format (default: CODE128)</div>
-<div class="c-dim">  -w, --width &lt;N&gt;      : Bar/module width (default: 2)</div>
-<div class="c-dim">  -h, --height &lt;N&gt;     : Bar height in pixels (default: 80)</div>
-<div class="c-dim">  -m, --margin &lt;N&gt;     : Margin quiet zone (default: 10)</div>
-<div class="c-dim">  --size &lt;N&gt;           : Target PNG image size / max dimension (max: 4000, aspect-ratio adjusted)</div>
-<div class="c-dim">  --no-text            : Hide human-readable text beneath barcode</div>
-<div class="c-dim">  --color &lt;hex&gt;        : Bar line color (default: #000000)</div>
-<div class="c-dim">  --bg &lt;hex&gt;           : Background color (default: #ffffff)</div>
-<div class="c-dim">  --columns &lt;N&gt;        : PDF417 data columns (1-30)</div>
-<div class="c-dim">  --rows &lt;N&gt;           : PDF417 rows (3-90)</div>
-<div class="c-dim">  --eclevel &lt;0-8&gt;      : PDF417 error correction level</div>
-<div class="c-dim">  --compact            : Generate compact / truncated PDF417</div>
-<div class="c-dim">  --ascii              : Output ASCII art directly</div>
-<div class="c-dim">  --svg                : Output standalone SVG XML code</div>
-<div class="c-dim">  --dataurl            : Output base64 PNG data URL</div>
-<div class="c-dim">  --ui                 : launch interactive barcode workbench UI</div>
-</div>`;
+          return manual.render('barcode');
         }
 
         const cleanText = input.text.trim();
@@ -3356,24 +3096,17 @@ Volume  : ${vol}%`;
       desc: 'display available shell commands and usage info',
       usage: 'help [command]',
       exec(args) {
-        if (args.length > 0) {
-          const cmdName = args[0].toLowerCase();
-          const target = commands[cmdName];
-          if (target) {
-            return `<span class="c-accent ansi-bold">${escapeHTML(cmdName)}</span>: ${escapeHTML(target.desc)}
-<span class="c-dim">usage:</span> ${escapeHTML(target.usage || cmdName)}`;
-          }
-          return `help: no help topic found for '${escapeHTML(cmdName)}'`;
-        }
+        if (args.length) return manual.render(args[0],'help');
 
         const categories = {
+          'getting started': ['help', 'man', 'tldr', 'tools', 'tm', 'echo', 'wc'],
           'profile & CV': ['about', 'experience', 'projects', 'works', 'skills', 'languages', 'education', 'contact', 'references', 'resume'],
           'navigation & files': ['ls', 'll', 'cd', 'pwd', 'tree', 'cat', 'head', 'tail', 'touch', 'mkdir', 'rm', 'cp', 'mv', 'find', 'open'],
           'system & specs': ['neofetch', 'whoami', 'uname', 'uptime', 'date', 'cal', 'top', 'ps', 'free', 'df', 'env', 'hostname'],
           'network & web': ['ping', 'curl', 'wget', 'weather', 'ifconfig', 'nslookup'],
           'document & commerce': ['invoice', 'receipt', 'prescription', 'rx', 'pad'],
           'symbology & matrix': ['qrcode', 'qr', 'microqr', 'rmqr', 'datamatrix', 'dm', 'aztec', 'maxicode', 'dotcode', 'dot', 'hanxin', 'hx', 'barcode', 'bc', 'pdf417', 'mailmark'],
-          'text manipulation & utilities': ['textmanip', 'tm', 'count', 'replace', 'sed', 'case', 'unaccent', 'trim', 'prefix', 'suffix', 'wrap', 'join', 'uniq', 'compact', 'filter', 'grep', 'sort', 'seq', 'nl', 'diff', 'wdiff', 'mapdiff'],
+          'text manipulation & utilities': ['textmanip', 'count', 'replace', 'sed', 'case', 'unaccent', 'trim', 'prefix', 'suffix', 'wrap', 'join', 'uniq', 'compact', 'filter', 'grep', 'sort', 'seq', 'nl', 'diff', 'wdiff', 'mapdiff'],
           'linguistics & encoding': ['unicodemap', 'unimap', 'bijoy', 'ansi2uni', 'uni2ansi', 'mjcdi', 'longs', 'url', 'urlencode', 'urldecode', 'base64', 'b64', 'iconv', 'detect-encoding', 'zenkaku', 'hankaku', 'kana', 'punycode', 'idn'],
           'crypto & obfuscation': ['encrypt', 'decrypt', 'rot13', 'caesar', 'binary', 'disemvowel', 'rev', 'flip', 'scramble', 'comb', 'perm', 'rng', 'randstr', 'shuffle', 'cut', 'unicode', 'decayfmt'],
           'inspection & conversion': ['inspect', 'normalize', 'invisible', 'numerals', 'base', 'timestamp', 'jukto'],
@@ -3387,10 +3120,12 @@ Volume  : ${vol}%`;
           'customization & misc.': ['gui', 'theme', 'font', 'music', 'matrix', 'snake', 'cowsay', 'fortune', 'sl', 'figlet', 'clear', 'history', 'reset', 'exit']
         };
 
-        let out = `<div class="help-container">`;
+        const listed = new Set(Object.values(categories).flat());
+        categories['more commands & shortcuts'] = Object.keys(commands).filter(id => !listed.has(id)).sort();
+        let out = '<div class="help-container">';
         out += `<div class="help-header">`;
         out += `<div class="c-accent ansi-bold">rsh v2.7</div>`;
-        out += `<div class="c-dim">type 'help &lt;cmd&gt;' or 'man &lt;cmd&gt;' for detailed command usage.<br>pipe (|) and output redirection (&gt;, &gt;&gt;) are supported.</div>`;
+        out += `<div class="c-dim">choose a command for its manual. try <code>help count</code> for a quick start, <code>man count</code> for details or <code>tldr count</code> for examples.<br>use | to pipe results, &gt; to write a virtual file or &gt;&gt; to append.</div>`;
         out += `</div>`;
 
         for (const [cat, list] of Object.entries(categories)) {
@@ -3398,13 +3133,13 @@ Volume  : ${vol}%`;
           out += `<div class="help-category c-user ansi-bold">${escapeHTML(cat)}:</div>`;
           out += `<div class="help-grid">`;
           for (const cmd of list) {
-            out += `<span class="help-cmd">${escapeHTML(cmd)}</span>`;
+            out += manual.link(cmd);
           }
           out += `</div>`;
           out += `</div>`;
         }
 
-        out += `<div class="help-footer c-dim">quick tip: use ⇥tab for auto-completion, ↑ / ↓ for history, ctrl+l to clear screen.</div>`;
+        out += `<div class="help-footer c-dim">use ⇥tab for auto-completion, ↑ / ↓ for history, ctrl+l to clear screen.</div>`;
         out += `</div>`;
         return out;
       }
@@ -3414,8 +3149,7 @@ Volume  : ${vol}%`;
       desc: 'display manual page for a command',
       usage: 'man <command>',
       exec(args) {
-        if (!args[0]) return `What manual page do you want? (e.g. 'man experience')`;
-        return commands.help.exec(args);
+        return args[0] ? manual.render(args[0]) : manual.render('man');
       }
     },
 
@@ -3423,7 +3157,7 @@ Volume  : ${vol}%`;
       desc: 'display simplified command cheat sheet',
       usage: 'tldr <command>',
       exec(args) {
-        return commands.help.exec(args);
+        return args.length ? manual.render(args[0], 'tldr') : manual.render('tldr');
       }
     },
 
@@ -4337,7 +4071,7 @@ Volume  : ${vol}%`;
           return `<span class="c-accent">opened text manipulation workbench.</span>`;
         }
 
-        if (Object.hasOwn(window.TextEngine.toolbox.tools, target) || target === 'unicode') {
+        if (Object.hasOwn(window.TextEngine.toolbox.tools, target) || target === 'unicode' || target === 'icon') {
           textManipWorkbench.open(target);
           return 'Opened ' + target + ' in the workbench.';
         }
@@ -4609,8 +4343,8 @@ tmpfs           7.8G  1.2M  7.8G   1% /run`;
     },
 
     curl: {
-      desc: 'transfer data from or to a server / simulate web request',
-      usage: 'curl [-I|-s] <url>',
+      desc: 'show a simulated web response',
+      usage: 'curl <url>',
       exec(args) {
         if (!args[0]) return `curl: try 'curl --help' or 'curl <url>'`;
         const url = args.filter(a => !a.startsWith('-'))[0];
@@ -4652,7 +4386,7 @@ Saved '${escapeHTML(filename)}'.`;
     },
 
     weather: {
-      desc: 'display weather forecast report for current or target city',
+      desc: 'display a sample forecast for a named city',
       usage: 'weather [city]',
       exec(args) {
         const city = args[0] || 'Dhaka';
@@ -4701,7 +4435,7 @@ Saved '${escapeHTML(filename)}'.`;
     },
 
     nslookup: {
-      desc: 'query Internet name servers interactively',
+      desc: 'show an example DNS lookup',
       usage: 'nslookup <domain>',
       exec(args) {
         const domain = args[0] || 'reform.gov.bd';
@@ -4869,7 +4603,7 @@ __(@)(@)--------------------------------------(@)(@)__`;
     },
 
     sudo: {
-      desc: 'execute a command with superuser privileges',
+      desc: 'show the simulated response to a request for elevated privileges',
       usage: 'sudo <command>',
       exec(args) {
         const cmd = args.join(' ');
@@ -4955,7 +4689,7 @@ __(@)(@)--------------------------------------(@)(@)__`;
       exec(args, stdin) {
         if (args[0] === '--ui' || (['ipa','hex','filetype','metadata','markdown','cuneiform','hieroglyph'].includes(tool.id) && !args.length && stdin == null)) {
           textManipWorkbench.open(tool.id, stdin ?? args.slice(1).join(' '));
-          return 'Opened ' + tool.id + ' in the workbench.';
+          return 'opened ' + tool.id + ' in the workbench.';
         }
         const read = values => extractTextInput(values, null, { literal: true }).text;
         const { text, opts } = toolbox.parse(tool.id, args, stdin, read);
@@ -5066,13 +4800,24 @@ __(@)(@)--------------------------------------(@)(@)__`;
         const cmdName = tokens[0].toLowerCase();
         const args = tokens.slice(1);
 
-        const cmdObj = commands[cmdName];
+        const cmdObj = Object.hasOwn(commands, cmdName) && commands[cmdName];
         if (!cmdObj) {
           return `<span class="c-err">${escapeHTML(cmdName)}: command not found. type 'help' for commands.</span>`;
         }
 
         try {
           const toolName = ['tools', 'textmanip', 'text-tools', 'tm'].includes(cmdName) ? args[0]?.toLowerCase() : cmdName;
+          const nested = ['tools','textmanip','text-tools','tm'].includes(cmdName) && args.length > 1;
+          const target = nested ? toolName : cmdName;
+          const params = nested ? args.slice(1) : args;
+          const guide = ['help','man','tldr'].includes(target) && params.length > 0;
+          const flag = params.length === 1 && (params[0] === '--help' ||
+            (params[0] === '-h' && ['longs','decayfmt'].includes(target)));
+          if (guide || flag) {
+            plainText = !!redirectFile || i+1 < pipeStages.length;
+            stageInput = manual.render(flag ? target : params[0], flag ? 'man' : target, plainText);
+            continue;
+          }
           plainText = Object.hasOwn(toolbox.tools, toolName) || ['unicode', 'decrypt', 'binary', 'bin', 'base64', 'b64', 'iconv', 'seq', 'nl',
             'replace', 'wrap', 'rot13', 'caesar', 'punycode'].includes(cmdName);
           stageInput = cmdObj.exec(args, stageInput);
@@ -5134,12 +4879,12 @@ __(@)(@)--------------------------------------(@)(@)__`;
     const tokens = text.split(/\s+/);
     const lastToken = tokens[tokens.length - 1] || '';
 
-    if (tokens.length <= 1) {
+    if (tokens.length <= 1 || (tokens.length === 2 && ['help','man','tldr'].includes(tokens[0]))) {
       const allCmds = Object.keys(commands);
       const matches = allCmds.filter(c => c.startsWith(lastToken.toLowerCase()));
 
       if (matches.length === 1) {
-        currentInputBuffer = matches[0] + ' ';
+        currentInputBuffer = text.slice(0,text.length-lastToken.length) + matches[0] + ' ';
         cursorPosition = currentInputBuffer.length;
         updateInputDisplay();
       } else if (matches.length > 1) {
@@ -5184,6 +4929,8 @@ __(@)(@)--------------------------------------(@)(@)__`;
   });
 
   window.addEventListener('keydown', (e) => {
+    if (manual.isOpen()) return;
+    if (e.target.closest?.('button[data-manual]') && ['Enter',' '].includes(e.key)) return;
     if (activeInteractiveMode === 'snake') {
       snakeModule.handleKey(e);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {

@@ -17,6 +17,37 @@ async function check() {
     if (actual !== expected) throw Error(JSON.stringify({ actual, expected }));
     passed++;
   }
+  const guide = app.TextEngine.manual;
+  const index = app.document.createElement('div');
+  index.innerHTML = cli('help');
+  const entries = Array.from(index.querySelectorAll('[data-manual]'), el => el.dataset.manual);
+  equal(entries.length, Object.keys(app.commands).length);
+  equal(new Set(entries).size, entries.length);
+  for (const name of entries) {
+    const page = guide.topic(name, app.commands);
+    if (!(page?.summary && page.syntax && page.detail && page.examples.length)) throw Error('missing guide for ' + name);
+    for (const related of page.related) {
+      if (!Object.hasOwn(app.commands, related)) throw Error('broken manual link from ' + name + ' to ' + related);
+    }
+  }
+  for (const {id} of app.TextEngine.toolsCatalog) {
+    const info = guide.topic(id, app.commands);
+    if (info.examples.length < 2 || info.editor !== id) throw Error('incomplete manual for ' + id);
+    if (cli(id+' --help') !== cli('man '+id)) throw Error('inconsistent --help for ' + id);
+  }
+  equal(cli('help seq').includes('how it works'), false);
+  equal(cli('man seq').includes('how it works'), true);
+  equal(cli('tldr seq').includes('usage'), false);
+  equal(cli('tm help seq'), cli('help seq'));
+  equal(cli('tm seq --help'), cli('man seq'));
+  equal(cli('man diff').includes('-W'), true);
+  equal(cli('man uniq').includes('[-c]'), false);
+  equal(cli('man b64').includes('alias of base64'), true);
+  equal(cli('man __proto__').includes('no manual'), true);
+  equal(cli('man "<img>"').includes('<img>'), false);
+  equal(cli('man seq | count -l'), String(guide.render('seq','man',true).split('\n').length));
+  equal(cli('cat text-tools/README.txt').includes('hieroglyph'), true);
+  log('manuals checked for ' + entries.length + ' commands');
   equal(cli('seq 1 10 3'), '1\n4\n7\n10');
   equal(cli('seq -p X -1 1 -s Y -d ,'), 'X-1Y,X0Y,X1Y');
   equal(cli('seq 0 0.5 0.1 -d ,'), '0,0.1,0.2,0.3,0.4,0.5');
@@ -49,6 +80,18 @@ async function check() {
   equal(await cli('encrypt -p test café | decrypt -p test'), 'café');
   log('Terminal passed ' + passed + ' checks');
   wb.open('seq');
+  get('textarea').value = 'unchanged';
+  get('help-btn').click();
+  const dialog = app.document.querySelector('.manual-dialog');
+  equal(dialog.open,true);
+  equal(dialog.querySelector('.manual-name').textContent,'seq');
+  dialog.querySelector('[data-manual="nl"]').click();
+  equal(dialog.querySelector('.manual-name').textContent,'nl');
+  dialog.querySelector('[data-back]').click();
+  equal(dialog.querySelector('.manual-name').textContent,'seq');
+  dialog.querySelector('[data-close]').click();
+  equal(dialog.open,false);
+  equal(get('textarea').value,'unchanged');
   get('seq-start').value = 0;
   get('seq-end').value = 0.2;
   get('seq-step').value = 0.1;

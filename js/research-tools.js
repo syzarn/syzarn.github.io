@@ -5,7 +5,7 @@
 
   function register({ define, input, select, sensitive, tokens, frequencies, table, int }) {
     const category='research & publishing';
-    define('corpus','vocabulary profile','corpus analysis','Measure type-token ratio and words occurring only once. Compare samples of similar length.',
+    define('corpus','vocabulary profile','corpus analysis','measure type-token ratio and words occurring only once. compare samples of similar length.',
       '[--limit 100] [--sensitive] [text]',{limit:input('top rows',100,'number'),sensitive},(text,{limit,sensitive})=>{
         const words=tokens(text,'word',sensitive);
         const counts=frequencies(words);
@@ -60,7 +60,7 @@
       }
       return table('Estimated by sentence length · review merged and unmatched rows',['Link','Source','Target'],rows.reverse());
     }
-    define('align','parallel text alignment','corpus analysis','Pair translations by sentence length or preserve line-for-line alignment.',
+    define('align','parallel text alignment','corpus analysis','pair translations by sentence length or preserve line-for-line alignment.',
       '<source> <target> [--mode sentences|lines]',{mode:select('mode',['sentences','lines']),other:input('parallel text','','textarea')},align);
 
     function citation(text,{style,author,year,title,publisher,url}) {
@@ -80,7 +80,7 @@
       if (url) fields.url=url;
       return '@book{'+key+',\n'+Object.entries(fields).map(([k,v])=>'  '+k+' = {'+v.replace(/([{}&%#_$])/g,'\\$1')+'}').join(',\n')+'\n}';
     }
-    define('citation','book citation',category,'Single-author book templates in plain text, including Chicago author-date. Enter the title here or in the editor. Apply title italics and check capitalization when publishing.',
+    define('citation','book citation',category,'single-author book templates in plain text, including Chicago author-date. enter the title here or in the editor. apply title italics and check capitalization when publishing.',
       '[apa|mla|chicago|bibtex] --author "Family, Given" --year YYYY --publisher name [--url link] [title]',{
         style:select('style',['apa','mla','chicago','bibtex']),author:input('family, given'),year:input('year'),title:input('book title'),
         publisher:input('publisher'),url:input('URL or DOI link')
@@ -109,10 +109,10 @@
       if (mode==='extract') return table(ids.size+' notes',['Reference','Note'],[...ids.keys()].map(k=>['['+k+']',defs.get(k)]));
       return [output,...[...ids.keys()].map(k=>label(k)+': '+defs.get(k))].filter(Boolean).join('\n\n');
     }
-    define('footnote','footnotes & endnotes',category,'Extract or renumber notes in first-reference order. Convert [^key]: notes to numbered [1]: endnotes or back.',
+    define('footnote','footnotes & endnotes',category,'extract or renumber notes in first-reference order. convert [^key]: notes to numbered [1]: endnotes or back.',
       '[renumber|extract|endnotes|markdown] [--start 1] [text]',{mode:select('mode',['renumber','extract','endnotes','markdown']),start:input('first number',1,'number')},notes,['mode']);
 
-    define('cleanocr','OCR cleanup',category,'Remove soft hyphens and expand Latin ligatures. Review optional line joins, especially in poetry or compound words.',
+    define('cleanocr','OCR cleanup',category,'remove soft hyphens and expand Latin ligatures. review optional line joins, especially in poetry or compound words.',
       '[--hyphens] [--paragraphs] [text]',{hyphens:input('join hyphenated line breaks',false,'checkbox'),paragraphs:input('unwrap paragraphs',false,'checkbox')},
       (text,{hyphens,paragraphs})=>{
         let out=text.replace(/\r\n?/g,'\n').replace(/[\ufb00-\ufb06]/g,c=>c.normalize('NFKC'))
@@ -155,7 +155,7 @@
       const n=validSolar(y,Number(match[2]||1),Number(match[3]||1));
       return {n,y,raw:raw.trim()};
     }
-    define('chronology','historical intervals',category,'Compare proleptic Gregorian dates, with no year zero. A year alone starts on January 1. Enter two lines or use the end field.',
+    define('chronology','historical intervals',category,'compare proleptic Gregorian dates, with no year zero. A year alone starts on January 1. enter two lines or use the end field.',
       '<start> <end>  ·  quote dates such as "44 BCE"',{end:input('end year or date')},(text,{end})=>{
         const dates=text.trim().split(/\r?\n/);
         if (end) dates.push(end);
@@ -210,7 +210,7 @@
         ['Calendar','YYYY-MM-DD','Month'],[['Gregorian',format(solar(n)),''],['Julian',format(solar(n,true)),''],
           ['Bengali',format(b),bnMonths[b[1]-1]],['Hijri',format(h),arMonths[h[1]-1]]]);
     }
-    define('calendar','calendar converter',category,'Convert YYYY-MM-DD in any listed calendar. Blank means today in UTC. Bangladesh mode shifts Hijri back one day.',
+    define('calendar','calendar converter',category,'convert YYYY-MM-DD in any listed calendar. blank means today in UTC. Bangladesh mode shifts Hijri back one day.',
       '[gregorian|julian|bengali|hijri] [--offset bangladesh|saudi] [date]',{
         from:select('from',['gregorian','julian','bengali','hijri']),offset:select('Hijri estimate',['bangladesh','saudi'])
       },calendar,['from']);

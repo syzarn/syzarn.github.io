@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>GUI workbench checks</title>
+<pre id="results">loading GUI…</pre>
+<iframe title="GUI under test" width="1100" height="700"></iframe>
+<script>
+const frame = document.querySelector('iframe');
+const results = document.getElementById('results');
+const log = text => results.textContent += '\n' + text;
+const check = (ok, message) => { if (!ok) throw Error(message); };
+
+async function run() {
+  const app = frame.contentWindow;
+  const find = selector => app.document.querySelector(selector);
+  async function until(test, message) {
+    const limit = Date.now() + 10000;
+    while (!test()) {
+      check(Date.now() < limit, message);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+  // Exercise storage isolation without reading or overwriting anyone's real draft.
+  const terminalKey = 'syzarn_invoice_generator_state_v2';
+  const storage = new Map([[terminalKey, '{"activeTemplate":"thermal-retail-mushak","templateStates":{}}']]);
+  const accessed = new Set();
+  Object.defineProperty(app, 'localStorage', {value: {
+    getItem(k) { accessed.add(k); return storage.get(k) ?? null; },
+    setItem(k, v) { accessed.add(k); storage.set(k, v); },
+    removeItem(k) { accessed.add(k); storage.delete(k); }
+  }});
+  check(!app.TextEngine, 'profile loaded the workbench');
+  find('[href="#tools"]').click();
+  await until(() => find('.gui-tool'), 'missing directory');
+  const links = [...app.document.querySelectorAll('.gui-tool')];
+  check(links.length === app.TextEngine.toolsCatalog.length && links.length >= 95, 'incomplete catalog');
+  check(!app.TextEngine.manual.topic('prescription'), 'clinical guide exposed');
+  for (const id of ['prescription', 'rx', 'pad', 'clinical']) {
+    app.location.hash = 'tools/' + id;
+    await until(() => app.location.hash === '#tools', 'unexpected route ' + id);
+  }
+  for (const link of links) {
+    const id = link.hash.slice(7);
+    app.location.hash = link.hash;
+    await until(() => find('#gui-path').textContent === '~/tools/' + id, 'failed to open ' + id);
+    check(find('.tm-tool-item.active'), 'missing selection for ' + id);
+    check(app.TextEngine.manual.topic(find('#tm-help-btn').dataset.manual), 'missing help for ' + id);
+  }
+  log(links.length + ' editors and help topics checked');
+  find('#tm-close-btn').click();
+  await until(() => find('.gui-tool'), 'failed to return to directory');
+  const search = find('.gui-tools input');
+  search.value = 'supershop';
+  search.dispatchEvent(new app.Event('input'));
+  check(app.document.querySelectorAll('.gui-tool').length === 1, 'supershop search');
+  find('[href="#tools/invoice"]').click();
+  await until(() => find('#meta-template'), 'missing invoice editor');
+  const generator = app.InvoiceGenerator;
+  const select = find('#meta-template');
+  check(select.options.length === 7, 'invoice templates');
+  select.value = 'thermal-retail-mushak';
+  select.dispatchEvent(new app.Event('change'));
+  find('#inv-sample-btn').click();
+  const brand = /shwapno|ACI Logistics|Malibag|Tejgaon/i;
+  check(find('.inv-mushak-brand-name').textContent === 'supershop', 'generic receipt preview');
+  check(!find('.inv-mushak-top-auth .inv-mushak-nbr-line'), 'government header');
+  check(!brand.test(JSON.stringify(generator.SAMPLE_PRESETS)), 'branded sample');
+  check(!brand.test(app.document.body.innerHTML), 'branded placeholders or fallback');
+  check(!app.PrescriptionGenerator && !find('[data-tool-id="prescription"]'), 'clinical editor exposed');
+  check(!find('script[src*="terminal-retail"],script[src*="prescription-generator"]'), 'terminal document scripts loaded');
+  await until(() => storage.has(generator.storageKey), 'invoice save');
+  check(!accessed.has(terminalKey) && generator.storageKey !== terminalKey, 'shared draft');
+  log('document isolation checked');
+  app.location.hash = 'experience';
+  await until(() => find('article[data-section="experience"]'), 'profile navigation');
+  check(find('#textmanip-workbench').getAttribute('aria-hidden') === 'true', 'editor remained visible');
+}
+
+frame.onload = () => run().then(() => log('PASS'), error => log('FAIL ' + error.stack));
+frame.src = '../gui/';
+</script>

@@ -1,10 +1,10 @@
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory();
+    module.exports = factory(require('./terminal-retail.js'));
   } else {
-    root.InvoiceGenerator = factory();
+    root.InvoiceGenerator = factory(typeof terminalRetail === 'undefined' ? null : terminalRetail);
   }
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (retailPreset) {
   'use strict';
 
   // --- Embedded bitArray-A2 base64 receipt font for instantaneous vector SVG & PDF compilation ---
@@ -1190,105 +1190,36 @@
       }
     },
 
-    'thermal-retail-mushak': {
+    'thermal-retail-mushak': retailPreset || {
       meta: {
-        template: 'thermal-retail-mushak',
-        docType: 'receipt',
-        docNumber: 'D0062402020112',
-        issueDate: '2024-02-02 11:13',
-        dueDate: '2024-02-02',
-        currency: 'BDT',
-        barcodeSymbology: 'CODE128',
-        barcodeValue: 'D0062402020112',
-        showBarcode: true,
-        thermalWidth: '80mm'
+        template: 'thermal-retail-mushak', docType: 'receipt', docNumber: 'SALE-001',
+        issueDate: '2026-01-01 10:00', dueDate: '2026-01-01', currency: 'BDT',
+        barcodeSymbology: 'CODE128', barcodeValue: 'SALE-001', showBarcode: true, thermalWidth: '80mm'
       },
       seller: {
-        name: 'SHWAPNO',
-        companyName: 'ACI Logistics Limited',
-        registeredAddress: '270, Tejgaon I/A, Dhaka-1208',
-        outletName: 'D006-Dhaka Malibag Mor Outlet',
-        outletAddress: '260/6, Malibag, Dhaka',
-        address: 'Registered Address: 270, Tejgaon I/A, Dhaka-1208\nD006-Dhaka Malibag Mor Outlet\n260/6, Malibag, Dhaka',
-        taxId: '000005489-0203',
-        email: 'info@shwapno.com',
-        terminalId: 'D006POS3N',
-        cashier: 'ecomd006'
+        name: 'supershop', companyName: '', registeredAddress: '', outletName: 'main branch',
+        outletAddress: '1 market road', address: '1 market road', taxId: '', email: '',
+        terminalId: 'POS-01', cashier: '01'
       },
-      buyer: {
-        name: 'Loyalty Customer',
-        address: '',
-        taxId: '',
-        email: '',
-        poNumber: '',
-        phone: '01711666697'
-      },
-      loyalty: {
-        enabled: true,
-        previousPoints: 461,
-        earnedPoints: 8
-      },
+      buyer: { name: 'Cash Customer', address: '', taxId: '', email: '', poNumber: '', phone: '' },
+      loyalty: { enabled: false, previousPoints: 0, earnedPoints: 0 },
       items: [
-        {
-          id: 'item-1',
-          name: 'Farm Egg Brown Loose(Pcs)',
-          description: '',
-          qty: 12,
-          unitPrice: 1165,
-          taxRate: 0,
-          discount: 979,
-          discountType: 'fixed'
-        },
-        {
-          id: 'item-2',
-          name: 'Indian Spinach (Palong Shak)',
-          description: '',
-          qty: 2,
-          unitPrice: 1200,
-          taxRate: 0,
-          discount: 168,
-          discountType: 'fixed'
-        },
-        {
-          id: 'item-3',
-          name: 'New Alu Regular Loose',
-          description: '',
-          qty: 7,
-          unitPrice: 3700,
-          taxRate: 0,
-          discount: 1813,
-          discountType: 'fixed'
-        },
-        {
-          id: 'item-4',
-          name: 'Red Amaranth (Lal Shak) PC',
-          description: '',
-          qty: 1,
-          unitPrice: 1200,
-          taxRate: 0,
-          discount: 84,
-          discountType: 'fixed'
-        }
+        { id: 'item-1', name: 'rice (1 kg)', description: '', qty: 2, unitPrice: 8000, taxRate: 0, discount: 0, discountType: 'fixed' },
+        { id: 'item-2', name: 'milk (1 L)', description: '', qty: 1, unitPrice: 9000, taxRate: 0, discount: 0, discountType: 'fixed' }
       ],
-      financials: {
-        globalDiscount: 0,
-        shipping: 0
-      },
+      financials: { globalDiscount: 0, shipping: 0 },
       settlement: {
-        method: 'TRANSFER',
-        mfsProvider: '',
-        mfsNumber: '',
-        trxId: '',
-        amountPaid: 40400,
-        tendered: 40400,
-        change: 0,
-        authCode: '',
-        last4: '',
-        bankDetails: '',
-        terms: '**VAT against this challan is\npayable through central registration\nJoin the DREAM FACTORY at:\nFACEBOOK.COM/GROUPS/SHWAPNOHELP\nThank you for shopping with SHWAPNO\nPlease visit www.shwapno.com for home delivery.\nPurchase of defected item must be exchanged\nby 24 hours with invoice.\nFor any queries, suggestions or complaints,\nplease call 16469 (9:00 AM - 6:00 PM)\n\nPowered by MIS@ACI Limited'
+        method: 'CASH', mfsProvider: '', mfsNumber: '', trxId: '', amountPaid: 25000, tendered: 25000,
+        change: 0, authCode: '', last4: '', bankDetails: '', terms: 'thank you for shopping with us.'
       }
     }
   };
+
+  const retail = SAMPLE_PRESETS['thermal-retail-mushak'];
+  const retailLabel = retailPreset ? 'supermarket challan Mushak-6.3' : 'supershop receipt';
+  function templateName(template) {
+    return !retailPreset && template === 'thermal-retail-mushak' ? 'supershop' : template;
+  }
 
   function cloneObject(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -1635,7 +1566,7 @@
     initialized: false,
     activeTab: 'setup',
     zoom: 0.95,
-    storageKey: 'syzarn_invoice_generator_state_v2',
+    storageKey: retailPreset ? 'syzarn_invoice_generator_state_v2' : 'syzarn_gui_invoice_state_v1',
     saveTimer: null,
     previewTimer: null,
     mountEl: null,
@@ -1693,7 +1624,7 @@
       try {
         if (typeof localStorage !== 'undefined' && localStorage.getItem) {
           try {
-            localStorage.removeItem('syzarn_invoice_generator_state_v1');
+            if (retailPreset) localStorage.removeItem('syzarn_invoice_generator_state_v1');
           } catch (_) { }
 
           const raw = localStorage.getItem(this.storageKey);
@@ -1797,7 +1728,7 @@
     reset() {
       this.init();
       const t = this.activeTemplate || 'stripe-modern';
-      if (confirm(`reset ${t} fields to sample defaults? this cannot be undone.`)) {
+      if (confirm(`reset ${templateName(t)} fields to sample defaults? this cannot be undone.`)) {
         this.templateStates[t] = cloneObject(SAMPLE_PRESETS[t]);
         this.state = this.templateStates[t];
         this.saveToStorage();
@@ -1828,7 +1759,7 @@
           <div class="inv-topbar">
             <div class="inv-topbar-left">
               <span class="inv-tool-label">invoice & receipt generator</span>
-              <span class="inv-badge" id="inv-doc-mode-badge">${escapeHTML(this.state.meta.template)} • ${escapeHTML(this.state.meta.docType)}</span>
+              <span class="inv-badge" id="inv-doc-mode-badge">${escapeHTML(templateName(this.state.meta.template))} • ${escapeHTML(this.state.meta.docType)}</span>
             </div>
             <div class="inv-topbar-right">
               <button type="button" class="tm-btn" id="inv-textbox-toggle-btn" title="toggle text box display">expand text box</button>
@@ -1965,7 +1896,7 @@
 
       const badge = document.getElementById('inv-doc-mode-badge');
       if (badge) {
-        badge.textContent = `${this.state.meta.template} • ${this.state.meta.docType}`;
+        badge.textContent = `${templateName(this.state.meta.template)} • ${this.state.meta.docType}`;
       }
 
       const vintageTabBtn = document.getElementById('inv-tab-btn-vintage');
@@ -2025,7 +1956,7 @@
               <option value="bn-vintage-ledger" ${m.template === 'bn-vintage-ledger' ? 'selected' : ''}>vintage bengali ledger (হালখাতা / ক্যাশ মেমো)</option>
               <option value="mid-century-tractor" ${m.template === 'mid-century-tractor' ? 'selected' : ''}>continuous tractor-feed (dot-matrix 1970s/80s)</option>
               <option value="erp-classic-90s" ${m.template === 'erp-classic-90s' ? 'selected' : ''}>enterprise erp (late-90s corporate / quickbooks)</option>
-              <option value="thermal-retail-mushak" ${m.template === 'thermal-retail-mushak' ? 'selected' : ''}>supermarket challan (NBR Mushak-6.3 thermal)</option>
+              <option value="thermal-retail-mushak" ${m.template === 'thermal-retail-mushak' ? 'selected' : ''}>${retailPreset ? 'supermarket challan (NBR Mushak-6.3 thermal)' : 'supershop receipt (thermal)'}</option>
             </select>
           </div>
 
@@ -2124,42 +2055,42 @@
           ${isMushak ? `
             <div class="inv-field-row">
               <label class="inv-label" for="seller-name">brand name:</label>
-              <input type="text" class="tm-input inv-control" id="seller-name" value="${escapeHTML(s.name || 'SHWAPNO')}" placeholder="e.g. SHWAPNO">
+              <input type="text" class="tm-input inv-control" id="seller-name" value="${escapeHTML(s.name || retail.seller.name)}" placeholder="${escapeHTML(retail.seller.name || '')}">
             </div>
 
             <div class="inv-field-row">
               <label class="inv-label" for="seller-company">corporate entity:</label>
-              <input type="text" class="tm-input inv-control" id="seller-company" value="${escapeHTML(s.companyName || 'ACI Logistics Limited')}" placeholder="e.g. ACI Logistics Limited">
+              <input type="text" class="tm-input inv-control" id="seller-company" value="${escapeHTML(s.companyName || retail.seller.companyName)}" placeholder="${escapeHTML(retail.seller.companyName || '')}">
             </div>
 
             <div class="inv-field-row">
               <label class="inv-label" for="seller-regaddress">registered HQ address:</label>
-              <textarea class="tm-input inv-control" id="seller-regaddress" rows="2" placeholder="e.g. 270, Tejgaon I/A, Dhaka-1208">${escapeHTML(s.registeredAddress || '270, Tejgaon I/A, Dhaka-1208')}</textarea>
+              <textarea class="tm-input inv-control" id="seller-regaddress" rows="2" placeholder="${escapeHTML(retail.seller.registeredAddress || '')}">${escapeHTML(s.registeredAddress || retail.seller.registeredAddress)}</textarea>
             </div>
 
             <div class="inv-field-row">
               <label class="inv-label" for="seller-taxid">central VAT reg. no.:</label>
-              <input type="text" class="tm-input inv-control" id="seller-taxid" value="${escapeHTML(s.taxId || '000005489-0203')}" placeholder="e.g. 000005489-0203">
+              <input type="text" class="tm-input inv-control" id="seller-taxid" value="${escapeHTML(s.taxId || retail.seller.taxId)}" placeholder="${escapeHTML(retail.seller.taxId || '')}">
             </div>
 
             <div class="inv-field-row">
               <label class="inv-label" for="seller-outletname">outlet name:</label>
-              <input type="text" class="tm-input inv-control" id="seller-outletname" value="${escapeHTML(s.outletName || 'D006-Dhaka Malibag Mor Outlet')}" placeholder="e.g. D006-Dhaka Malibag Mor Outlet">
+              <input type="text" class="tm-input inv-control" id="seller-outletname" value="${escapeHTML(s.outletName || retail.seller.outletName)}" placeholder="${escapeHTML(retail.seller.outletName || '')}">
             </div>
 
             <div class="inv-field-row">
               <label class="inv-label" for="seller-outletaddress">outlet address:</label>
-              <input type="text" class="tm-input inv-control" id="seller-outletaddress" value="${escapeHTML(s.outletAddress || '260/6, Malibag, Dhaka')}" placeholder="e.g. 260/6, Malibag, Dhaka">
+              <input type="text" class="tm-input inv-control" id="seller-outletaddress" value="${escapeHTML(s.outletAddress || retail.seller.outletAddress)}" placeholder="${escapeHTML(retail.seller.outletAddress || '')}">
             </div>
 
             <div class="inv-field-row">
               <label class="inv-label" for="seller-cashier">cashier ID:</label>
-              <input type="text" class="tm-input inv-control" id="seller-cashier" value="${escapeHTML(s.cashier || '18821')}" placeholder="e.g. 18821 or ecomd006">
+              <input type="text" class="tm-input inv-control" id="seller-cashier" value="${escapeHTML(s.cashier || retail.seller.cashier)}" placeholder="${escapeHTML(retail.seller.cashier || '')}">
             </div>
 
             <div class="inv-field-row">
               <label class="inv-label" for="seller-terminal">terminal ID:</label>
-              <input type="text" class="tm-input inv-control" id="seller-terminal" value="${escapeHTML(s.terminalId || 'D094POS1N')}" placeholder="e.g. D094POS1N">
+              <input type="text" class="tm-input inv-control" id="seller-terminal" value="${escapeHTML(s.terminalId || retail.seller.terminalId)}" placeholder="${escapeHTML(retail.seller.terminalId || '')}">
             </div>
 
             <div class="inv-field-row">
@@ -2234,7 +2165,7 @@
           ${isMushak ? `
             <div class="inv-field-row">
               <label class="inv-label" for="buyer-phone">customer ID / mobile:</label>
-              <input type="text" class="tm-input inv-control" id="buyer-phone" value="${escapeHTML(b.phone || '')}" placeholder="e.g. 01711666697">
+              <input type="text" class="tm-input inv-control" id="buyer-phone" value="${escapeHTML(b.phone || '')}" placeholder="${escapeHTML(retail.buyer.phone || 'customer phone')}">
             </div>
 
             <div class="inv-field-row">
@@ -3319,7 +3250,7 @@
         if (template === 'thermal-pos') {
           geoLabel.textContent = `thermal continuous roll (${this.state.meta.thermalWidth || '80mm'})`;
         } else if (template === 'thermal-retail-mushak') {
-          geoLabel.textContent = `supermarket challan Mushak-6.3 (${this.state.meta.thermalWidth || '80mm'})`;
+          geoLabel.textContent = `${retailLabel} (${this.state.meta.thermalWidth || '80mm'})`;
         } else if (template === 'bn-vintage-ledger') {
           geoLabel.textContent = 'vintage bengali ledger (A4 cream)';
         } else if (template === 'mid-century-tractor') {
@@ -4823,44 +4754,32 @@ ${formatBankDetails(state.settlement) ? `
       }
 
       // Statutory Footer Notes
-      const defaultNotes = `**VAT against this challan is
-payable through central registration
-Join the DREAM FACTORY at:
-FACEBOOK.COM/GROUPS/SHWAPNOHELP
-Thank you for shopping with SHWAPNO
-Please visit www.shwapno.com for home delivery.
-Purchase of defected item must be exchanged
-by 24 hours with invoice.
-For any queries, suggestions or complaints,
-please call 16469 (9:00 AM - 6:00 PM)
-
-Powered by MIS@ACI Limited`;
-
+      const defaultNotes = retail.settlement.terms;
       const termsText = (state.settlement.terms && state.settlement.terms.trim()) ? state.settlement.terms : defaultNotes;
 
       return `
         <div class="inv-mushak-doc ${is58 ? 'mode-58mm' : 'mode-80mm'}">
           <!-- 1. STATUTORY AUTHORITY HEADER -->
           <div class="inv-mushak-top-auth">
-            <div class="inv-mushak-chln-tag">Mushak - 6.3</div>
+            ${retailPreset ? '<div class="inv-mushak-chln-tag">Mushak - 6.3</div>' : ''}
             <div class="inv-mushak-header-center">
-              <div class="inv-mushak-gov-line">Government of the People's Republic of Bangladesh</div>
-              <div class="inv-mushak-nbr-line">National Board of Revenue</div>
-              <div class="inv-mushak-brand-name">${escapeHTML(s.name || 'SHWAPNO')}</div>
-              <div class="inv-mushak-company-name">${escapeHTML(s.companyName || 'ACI Logistics Limited')}</div>
-              <div class="inv-mushak-reg-addr">Registered Address: ${escapeHTML(s.registeredAddress || '270, Tejgaon I/A, Dhaka-1208')}</div>
-              <div class="inv-mushak-vat-no">Central VAT Reg. No. : ${escapeHTML(s.taxId || '000005489-0203')}</div>
-              <div class="inv-mushak-outlet-name">${escapeHTML(s.outletName || 'D006-Dhaka Malibag Mor Outlet')}</div>
-              <div class="inv-mushak-outlet-addr">${escapeHTML(s.outletAddress || '260/6, Malibag, Dhaka')}</div>
+              ${retailPreset ? `<div class="inv-mushak-gov-line">Government of the People's Republic of Bangladesh</div>
+              <div class="inv-mushak-nbr-line">National Board of Revenue</div>` : ''}
+              <div class="inv-mushak-brand-name">${escapeHTML(s.name || retail.seller.name)}</div>
+              ${retailPreset || s.companyName ? `<div class="inv-mushak-company-name">${escapeHTML(s.companyName || retail.seller.companyName)}</div>` : ''}
+              ${retailPreset || s.registeredAddress ? `<div class="inv-mushak-reg-addr">Registered Address: ${escapeHTML(s.registeredAddress || retail.seller.registeredAddress)}</div>` : ''}
+              ${retailPreset || s.taxId ? `<div class="inv-mushak-vat-no">Central VAT Reg. No. : ${escapeHTML(s.taxId || retail.seller.taxId)}</div>` : ''}
+              <div class="inv-mushak-outlet-name">${escapeHTML(s.outletName || retail.seller.outletName)}</div>
+              <div class="inv-mushak-outlet-addr">${escapeHTML(s.outletAddress || retail.seller.outletAddress)}</div>
             </div>
-            <div class="inv-mushak-retail-banner">----------------------- RETAIL INVOICE ----------------------</div>
+            <div class="inv-mushak-retail-banner">${retailPreset ? '----------------------- RETAIL INVOICE ----------------------' : escapeHTML(m.docType)}</div>
           </div>
 
           <!-- 2. METADATA GRID -->
           <div class="inv-mushak-meta-block">
             <div class="inv-mushak-meta-row">
-              <span>Cashier : ${escapeHTML(s.cashier || '18821')}</span>
-              <span>Terminal ID : ${escapeHTML(s.terminalId || 'D094POS1N')}</span>
+              <span>Cashier : ${escapeHTML(s.cashier || retail.seller.cashier)}</span>
+              <span>Terminal ID : ${escapeHTML(s.terminalId || retail.seller.terminalId)}</span>
             </div>
             <div class="inv-mushak-meta-row">
               <span>Invoice Number : ${escapeHTML(m.docNumber)}</span>
@@ -4872,8 +4791,8 @@ Powered by MIS@ACI Limited`;
               </div>
             ` : ''}
             <div class="inv-mushak-divider">${divider}</div>
-            <div class="inv-mushak-promo-note">To Enjoy special Discounts Please register as a loyalty customer.</div>
-            <div class="inv-mushak-divider">${divider}</div>
+            ${retailPreset || state.loyalty?.enabled ? `<div class="inv-mushak-promo-note">To Enjoy special Discounts Please register as a loyalty customer.</div>
+            <div class="inv-mushak-divider">${divider}</div>` : ''}
           </div>
 
           <!-- 3. 5-COLUMN TABULAR LINE ITEMS -->

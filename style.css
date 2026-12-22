@@ -776,20 +776,84 @@ body.theme-light .mob-btn {
   list-style: none;
 }
 
-.help-cmd {
-  color: var(--file-color);
-  font-family: inherit;
-  margin: 0;
-  padding: 0;
-  text-indent: 0;
+.manual-link {
+  appearance: none;
+  font: inherit;
   text-align: left;
-  white-space: nowrap;
-}
-
-.help-cmd:first-child {
-  margin: 0;
   padding: 0;
-  text-indent: 0;
+  border: 0;
+  background: transparent;
+  color: var(--file-color);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.manual-link:hover, .manual-link:focus-visible {
+  color: var(--accent-color);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.tool-result-box .manual-link { min-width: 14ch; color: inherit; }
+.manual-page {
+  max-width: 84ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: .94em;
+  line-height: 1.55;
+  user-select: text;
+}
+.manual-name, .manual-heading {
+  font-weight: bold;
+  color: var(--accent-color);
+}
+.manual-name { font-size: 1.2em; margin-bottom: .25rem; }
+.manual-heading { color: var(--prompt-user); margin: .8rem 0 .15rem; }
+.manual-page code, .help-header code { font: inherit; color: var(--accent-color); }
+.manual-page .manual-code {
+  display: block;
+  white-space: pre-wrap;
+  color: var(--file-color);
+  border-left: 2px solid var(--accent-color);
+  padding: .15em .8em;
+}
+.manual-effect { margin: .15em 0 .65em .95em; }
+.manual-effect, .manual-option span {
+  color: color-mix(in srgb, var(--text-color) 78%, var(--bg-color));
+}
+.manual-option { display: grid; grid-template-columns: minmax(0, 30%) 1fr; gap: 1em; padding: .18em 0; }
+.manual-links { display: flex; gap: .3em 1.5em; flex-wrap: wrap; }
+.manual-links .manual-link { color: var(--accent-color); }
+.manual-dialog {
+  width: min(86ch, 94vw);
+  max-width: 94vw;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--accent-color);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--text-color);
+  background: var(--bg-color);
+}
+.manual-dialog[open] { display: flex; flex-direction: column; }
+.manual-dialog::backdrop { background: rgb(0 0 0 / .7); }
+.manual-dialog header {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: .6em 1em;
+  border-bottom: 1px solid var(--dim-color);
+}
+.manual-dialog header span { flex: 1; }
+.manual-dialog [hidden] { display: none; }
+.manual-scroll { overflow: auto; overscroll-behavior: contain; padding: 1em 1.2em; outline-offset: -3px; }
+#tm-help-btn { margin: 0 .5em; flex-shrink: 0; }
+.tm-title .tm-badge { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.tm-close-btn { flex-shrink: 0; }
+@media (max-width: 600px) {
+  .manual-option { display: flex; flex-direction: column; gap: 0; }
+  .manual-dialog header { gap: .45rem; font-size: .85rem; }
+  #tm-help-btn { margin: 0; }
 }
 
 .help-footer {

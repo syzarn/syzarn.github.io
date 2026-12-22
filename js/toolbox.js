@@ -423,51 +423,51 @@
     tools[id] = { id, name, category, desc, cli: id + ' ' + syntax, fields, run, positional };
   }
 
-  define('inspect', 'unicode inspector & escapes', unicode, 'Inspect graphemes and their Unicode properties, or convert to escapes.',
+  define('inspect', 'unicode inspector & escapes', unicode, 'inspect graphemes and their Unicode properties, or convert to escapes.',
     '[text]  ·  unicode -f <format> [text]', {
       format: select('format', ['inspect', 'html_dec', 'html_hex', 'utf16_hex', 'utf16_dec', 'c_source', 'codepoint']),
       skip: input('skip when converting')
     }, inspect);
-  define('normalize', 'unicode normalization', unicode, 'Compose or decompose Unicode text.',
+  define('normalize', 'unicode normalization', unicode, 'compose or decompose Unicode text.',
     '[NFC|NFD|NFKC|NFKD] [text]', { form: select('form', forms) },
     (text, o) => text.normalize(o.form), ['form']);
-  define('invisible', 'invisible characters', unicode, 'Find unusual spaces and hidden controls. Removal also strips joiners and variation selectors.',
+  define('invisible', 'invisible characters', unicode, 'find unusual spaces and hidden controls. removal also strips joiners and variation selectors.',
     '[--show|--remove] [text]', { mode: select('mode', ['report', 'show', 'remove']) }, invisibles);
-  define('numerals', 'numeral systems', 'numeration', 'Convert mixed digits or a single Roman numeral.',
+  define('numerals', 'numeral systems', 'numeration', 'convert mixed digits or a single Roman numeral.',
     '<latin|bengali|arabic|persian|devanagari|roman|from-roman> [text]',
     { to: select('convert to', ['bengali', 'latin', 'arabic', 'persian', 'devanagari', 'roman', 'from-roman']) }, numerals, ['to']);
-  define('base', 'number base converter', 'numeration', 'Convert signed integers in bases 2–36 with arbitrary precision.',
+  define('base', 'number base converter', 'numeration', 'convert signed integers in bases 2–36 with arbitrary precision.',
     '<from> <to> [integers]', { from: input('from', 10, 'number'), to: input('to', 16, 'number') }, base, ['from', 'to']);
-  define('timestamp', 'unix time & time zones', developer, 'Unix time or ISO date. Dates without offsets use UTC. Blank means now.',
+  define('timestamp', 'unix time & time zones', developer, 'Unix time or ISO date. dates without offsets use UTC. blank means now.',
     '[--unit seconds|milliseconds] [--zone Asia/Dhaka] [instant]',
     { unit: select('input unit', ['auto', 'seconds', 'milliseconds']), zone: input('output time zone', 'Asia/Dhaka') }, timestamp);
-  define('json', 'json formatter & tree', developer, 'Format, minify, validate or explore a JSON document.',
+  define('json', 'json formatter & tree', developer, 'format, minify, validate or explore a JSON document.',
     '[format|minify|validate|tree] [json]', { mode: select('mode', ['format', 'minify', 'validate', 'tree']) }, json, ['mode']);
-  define('csv', 'table converter', developer, 'Convert CSV, TSV, JSON and HTML tables. JSON records use the first row as headers.',
+  define('csv', 'table converter', developer, 'convert CSV, TSV, JSON and HTML tables. JSON records use the first row as headers.',
     '[--from csv|tsv|json|html] [--to json|csv|tsv|html] [table]', {
       from: select('from', ['csv', 'tsv', 'json', 'html']), to: select('to', ['json', 'csv', 'tsv', 'html'])
     }, csv);
-  define('regex', 'regex tester', developer, 'Test JavaScript patterns without enclosing slashes. View numbered and named captures.',
+  define('regex', 'regex tester', developer, 'test JavaScript patterns without enclosing slashes. view numbered and named captures.',
     '<pattern> [--flags gu] [text]', { pattern: input('pattern'), flags: input('flags', 'gu') }, regex, ['pattern']);
-  define('hash', 'text & file checksum', developer, 'Hash UTF-8 text or select a file to hash its original bytes.',
+  define('hash', 'text & file checksum', developer, 'hash UTF-8 text or select a file to hash its original bytes.',
     '[SHA-256|SHA-384|SHA-512] [text]', {
       algorithm: select('algorithm', ['SHA-256', 'SHA-384', 'SHA-512']), file: input('raw file', null, 'file')
     }, hash, ['algorithm']);
-  define('uuid', 'uuid generator & inspector', developer, 'Generate random v4 UUIDs or inspect a UUID and read v7 timestamps.',
+  define('uuid', 'uuid generator & inspector', developer, 'generate random v4 UUIDs or inspect a UUID and read v7 timestamps.',
     '[generate|inspect] [--count N] [uuid]', {
       mode: select('mode', ['generate', 'inspect']), count: input('quantity', 1, 'number')
     }, uuid, ['mode']);
-  define('jukto', 'বাংলা যুক্তাক্ষর · conjuncts', unicode, 'Inspect consonant sequences. Split ক্ষ into ক + ষ or compose explicit joins.',
+  define('jukto', 'বাংলা যুক্তাক্ষর · conjuncts', unicode, 'inspect consonant sequences. split ক্ষ into ক + ষ or compose explicit joins.',
     '[inspect|split|compose] [text]', { mode: select('mode', ['inspect', 'split', 'compose']) }, jukto, ['mode']);
-  define('ngram', 'n-gram frequencies', research, 'Rank overlapping word or grapheme sequences by frequency.',
+  define('ngram', 'n-gram frequencies', research, 'rank overlapping word or grapheme sequences by frequency.',
     '[--n 2] [--unit word|character] [--limit 50] [--sensitive] [text]', {
       n: input('n', 2, 'number'), unit: select('unit', units), limit: input('top rows', 50, 'number'), sensitive
     }, ngram);
-  define('kwic', 'keyword in context', research, 'Find a word or phrase with a window of surrounding words.',
+  define('kwic', 'keyword in context', research, 'find a word or phrase with a window of surrounding words.',
     '<keyword> [--window 5] [--sensitive] [text]', {
       query: input('keyword or phrase'), window: input('words per side', 5, 'number'), sensitive
     }, kwic, ['query']);
-  define('similarity', 'text similarity', research, 'Compare by grapheme or word using edit distance, Jaccard and cosine similarity.',
+  define('similarity', 'text similarity', research, 'compare by grapheme or word using edit distance, Jaccard and cosine similarity.',
     '<text1> <text2> [--unit character|word] [--sensitive]  ·  or pipe text1 and supply text2', {
       unit: select('unit', ['character', 'word']), sensitive, other: input('second text', '', 'textarea')
     }, similarity);
@@ -481,7 +481,7 @@
     if (!libraries.has(name)) {
       const promise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'js/libraries/' + name + '.js';
+        script.src = engine.assetURL('js/libraries/' + name + '.js');
         script.onerror = () => reject(Error('Could not load ' + name));
         script.onload = () => globalThis[key] ? resolve(globalThis[key]) : script.onerror();
         document.head.appendChild(script);
@@ -554,6 +554,11 @@
   for (const { id, name, desc, category, cli } of Object.values(tools)) {
     if (id !== 'inspect') engine.toolsCatalog.push({ id, name, desc, category, cli });
   }
-  engine.toolbox = { tools, run, parse };
+  engine.toolsCatalog.push({
+    id: 'icon', name: 'icon studio', category: 'graphics & design',
+    desc: 'create layered app icons, favicons and Liquid Glass effects. export PNG, WebP, SVG, ICO, ICNS or ZIP. experimental Apple Icon Composer import and export.',
+    cli: 'icon [--ui]'
+  });
+  engine.toolbox = { tools, run, parse, load };
   if (typeof module !== 'undefined') module.exports = engine.toolbox;
 })(typeof module !== 'undefined' ? require('./text-engine.js') : window.TextEngine);

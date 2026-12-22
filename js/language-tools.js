@@ -10,7 +10,7 @@
     const neutral = s => ['Common', 'Inherited', 'Unknown'].includes(s);
     const percent = (n, total) => (total ? n * 100 / total : 0).toFixed(2) + '%';
 
-    define('script', 'script distribution', category, 'Count code points by Unicode script, including spaces and punctuation under Common.',
+    define('script', 'script distribution', category, 'count code points by Unicode script, including spaces and punctuation under Common.',
       '[--letters] [text]', { letters: input('letters only', false, 'checkbox') }, async (text, { letters }) => {
         await map.loadCoreProps();
         const points = [...text].filter(c => !letters || /\p{L}/u.test(c));
@@ -20,7 +20,7 @@
       });
 
     define('confusable', 'lookalikes & mixed scripts', category,
-      'Review mixed-script tokens and Unicode lookalike mappings. A match can be legitimate.',
+      'review mixed-script tokens and Unicode lookalike mappings. A match can be legitimate.',
       '[--all] [text]', { all: input('include same-script mappings', false, 'checkbox') }, async (text, { all }) => {
         await Promise.all([map.loadCoreProps(), map.ensureSecurity(0)]);
         const mappings = map.securityCache?.confusables;
@@ -44,7 +44,7 @@
         return table(rows.length + ' tokens to review', ['UTF-16 offset','Token','Scripts','Lookalike form','Mappings'], rows);
       });
 
-    define('bidi', 'bidirectional text', category, 'Compare logical and visual indices per line. Controls are labelled and included in the order.',
+    define('bidi', 'bidirectional text', category, 'compare logical and visual indices per line. controls are labelled and included in the order.',
       '[auto|ltr|rtl] [text]', { direction: select('base direction', ['auto','ltr','rtl']) }, async (text,{ direction }) => {
         const bidi = (await load('bidi'))();
         await map.loadUnicodeData();
@@ -97,7 +97,7 @@
       }
       return { out, count };
     }
-    define('mojibake', 'detect & repair mojibake', category, 'Preview UTF-8 misread as Western text. Check ambiguous repairs before applying. Lost bytes cannot be recovered.',
+    define('mojibake', 'detect & repair mojibake', category, 'preview UTF-8 misread as western text. check ambiguous repairs before applying. lost bytes cannot be recovered.',
       '[repair|detect] [--encoding windows-1252|latin1] [text]', {
         mode: select('action',['repair','detect']), encoding: select('misread as',['windows-1252','latin1'])
       }, (text,{mode,encoding}) => {
@@ -115,10 +115,10 @@
       return lines.sort((a,b) => (descending ? -1 : 1) * collator.compare(a,b)).join('\n') + tail;
     }
     const sort = { numeric: input('natural numbers',false,'checkbox'), descending: input('descending',false,'checkbox') };
-    define('collate','locale-aware sort', category, 'Sort lines using a language tag such as bn, sv or de.',
+    define('collate','locale-aware sort', category, 'sort lines using a language tag such as bn, sv or de.',
       '[--locale en] [--numeric] [--descending] [--sensitivity base|accent|case|variant] [lines]',
       { locale:input('locale','en'), sensitivity:select('sensitivity',['variant','base','accent','case']), ...sort }, sortLocale);
-    define('bnsort','বাংলা অভিধান · dictionary sort','বাংলা · bangla','Sort Bengali lines with the bn locale.',
+    define('bnsort','বাংলা অভিধান · dictionary sort','বাংলা · bangla','sort Bengali lines with the bn locale.',
       '[--numeric] [--descending] [lines]',sort,(text,opts) => sortLocale(text,{...opts,locale:'bn'}));
 
     const file = input('font or leave blank for Kobiguru',null,'file');
@@ -132,7 +132,7 @@
         bytes = Uint8Array.from(atob(await load('kobiguru')), c => c.charCodeAt(0));
       } else {
         try {
-          const response = await fetch('font/Kobiguru.ttf');
+          const response = await fetch(engine.assetURL('font/Kobiguru.ttf'));
           if (!response.ok) throw Error();
           bytes = await response.arrayBuffer();
         } catch { throw Error('Sample font unavailable. Use --ui to select a font file.'); }
@@ -141,7 +141,7 @@
       if (!font.numGlyphs) throw Error('Choose an individual TTF, OTF, WOFF or WOFF2 font');
       return font;
     }
-    define('fontinfo','font metadata',category,'Read a local font file or inspect the bundled Kobiguru sample. Use --ui to choose a file.',
+    define('fontinfo','font metadata',category,'read a local font file or inspect the bundled Kobiguru sample. use --ui to choose a file.',
       '[--ui]', { file }, async (_, {file}) => {
         const f = await readFont(file);
         return table(f.fullName,['Property','Value'],[
@@ -151,7 +151,7 @@
           ['Copyright',f.copyright || '—']
         ]);
       });
-    define('glyph','glyph coverage',category,'Check direct character mappings, before shaping. Blank input lists blocks represented in the font.',
+    define('glyph','glyph coverage',category,'check direct character mappings, before shaping. blank input lists blocks represented in the font.',
       '[text|blocks] [content]', {file, mode:select('coverage',['text','blocks'])}, async (text,{file,mode}) => {
         const f = await readFont(file);
         if (mode === 'blocks' || !text) {

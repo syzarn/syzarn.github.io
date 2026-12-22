@@ -66,6 +66,23 @@
 
   const toolbox = window.TextEngine.toolbox;
   const views = window.TextEngine.workbenchViews;
+  let studioReady;
+  function loadStudio() {
+    if (studioReady) return studioReady;
+    studioReady = Promise.all(['renderer.js', 'fonts.js', 'formats.js', 'production.js', 'scenes.js', 'studio.js', 'studio.css'].map(file =>
+      new Promise((resolve, reject) => {
+        const css = file.endsWith('.css');
+        const el = document.createElement(css ? 'link' : 'script');
+        if (css) el.rel = 'stylesheet';
+        else el.async = false;
+        el[css ? 'href' : 'src'] = window.TextEngine.assetURL('js/icon/' + file);
+        el.onload = resolve;
+        el.onerror = () => reject(Error('could not load ' + file));
+        document.head.append(el);
+      })
+    )).catch(error => { studioReady = null; throw error; });
+    return studioReady;
+  }
   const toolKey = id => id === 'unicode' ? 'inspect' : id;
 
   function element(tag, className, text) {
@@ -120,7 +137,7 @@
     }
     controls.oninput = () => {
       textManipWorkbench.activeRun = null;
-      textManipWorkbench.setStatus('Ready');
+      textManipWorkbench.setStatus('ready');
       sync();
       textManipWorkbench.queuePhonetic();
     };
@@ -157,7 +174,7 @@
       try {
         await navigator.clipboard.writeText(text);
         wb.setStatus('result copied');
-      } catch { wb.setStatus('Clipboard unavailable. Use result to select and copy.'); }
+      } catch { wb.setStatus('clipboard unavailable. use result to select and copy.'); }
     };
     const use = element('button', 'tm-btn', 'use result');
     use.onclick = () => {
@@ -202,7 +219,7 @@
               cell.append(swatch,value);
             } else if (outcome.columns[i] === 'Code' && /^U\+[0-9A-F]+$/.test(value)) {
               const jump = element('button', 'tm-code-link', value);
-              jump.title = 'View in Unicode map';
+              jump.title = 'view in Unicode map';
               jump.onclick = () => {
                 wb.selectTool('unicodemap');
                 document.getElementById('tm-unimap-goto-input').value = value;
@@ -279,7 +296,7 @@
         <div class="tm-window" role="dialog" aria-label="text manipulation workbench">
           <div class="tm-header">
             <div class="tm-header-left">
-              <button type="button" class="tm-sidebar-toggle-btn" id="tm-sidebar-toggle" title="toggle tools sidebar" aria-label="Toggle tools sidebar" aria-expanded="true">
+              <button type="button" class="tm-sidebar-toggle-btn" id="tm-sidebar-toggle" title="toggle tools sidebar" aria-label="toggle tools sidebar" aria-expanded="true">
                 <span class="tm-sidebar-toggle-icon">◀︎</span>
                 <span class="tm-sidebar-toggle-label">tools</span>
               </button>
@@ -288,6 +305,7 @@
                 <span class="tm-badge" id="tm-active-tool-badge">count characters words sentences lines</span>
               </div>
             </div>
+            <button type="button" class="tm-btn" id="tm-help-btn" aria-haspopup="dialog">help</button>
             <button type="button" class="tm-close-btn" id="tm-close-btn" title="close workbench (esc)">✕︎ close [esc]</button>
           </div>
           <div class="tm-body">
@@ -297,7 +315,7 @@
                 <span class="tm-sidebar-heading">all tools</span>
                 <button type="button" class="tm-sidebar-collapse-btn" id="tm-sidebar-collapse-btn" title="collapse sidebar" aria-label="Collapse sidebar">◀︎</button>
               </div>
-              <input type="search" class="tm-input" id="tm-tool-search" aria-label="Find tools" placeholder="find a tool…">
+              <input type="search" class="tm-input" id="tm-tool-search" aria-label="find tools" placeholder="find a tool…">
               <div class="tm-sidebar-scroll">
                 ${sidebarHtml}
               </div>
@@ -445,11 +463,11 @@
           if (this.wrapMode === 'off') {
             this.wrapMode = 'on';
             textarea.setAttribute('wrap', 'soft');
-            wrapBtn.textContent = 'Wrap: ON';
+            wrapBtn.textContent = 'wrap: on';
           } else {
             this.wrapMode = 'off';
             textarea.setAttribute('wrap', 'off');
-            wrapBtn.textContent = 'Wrap: OFF';
+            wrapBtn.textContent = 'wrap: off';
           }
           this.updateLineCounter();
         });
@@ -464,7 +482,7 @@
             raw.files = fileInput.files;
             raw.dispatchEvent(new Event('input', { bubbles: true }));
             fileInput.value = '';
-            this.setStatus('Ready · ' + file.name);
+            this.setStatus('ready · ' + file.name);
             return;
           }
           if (file) {
@@ -488,7 +506,7 @@
         saveBtn.addEventListener('click', () => {
           const binary = document.querySelector('#tm-result:not([hidden]) .tm-binary-download');
           if (binary) {
-            if (binary.disabled) this.setStatus('Fix invalid hex rows before saving');
+            if (binary.disabled) this.setStatus('fix invalid hex rows before saving');
             else binary.click();
             return;
           }
@@ -523,13 +541,13 @@
         if (this.isSidebarCollapsed) {
           if (icon) icon.textContent = '▶︎';
           if (label) label.textContent = 'tools';
-          toggleBtn.title = 'Expand tools sidebar';
+          toggleBtn.title = 'expand tools sidebar';
           toggleBtn.setAttribute('aria-expanded', 'false');
           toggleBtn.classList.add('collapsed');
         } else {
           if (icon) icon.textContent = '◀︎';
           if (label) label.textContent = 'tools';
-          toggleBtn.title = 'Collapse tools sidebar';
+          toggleBtn.title = 'collapse tools sidebar';
           toggleBtn.setAttribute('aria-expanded', 'true');
           toggleBtn.classList.remove('collapsed');
         }
@@ -545,6 +563,7 @@
     },
 
     open(toolId = 'count', initialText = '') {
+      if (this.hooks.allowTool && !this.hooks.allowTool(toolId)) return;
       this.init();
       if (!this.modalEl) return;
       this.modalEl.style.display = 'flex';
@@ -560,7 +579,7 @@
       }
       const category = toolbox.tools[toolId]?.category;
       const narrowTool = ['files & development','historical writing'].includes(category) && window.innerWidth <= 768;
-      this.setSidebarCollapsed(narrowTool || ['ipa','markdown','cuneiform','hieroglyph','hex'].includes(toolId));
+      this.setSidebarCollapsed(narrowTool || ['icon','ipa','markdown','cuneiform','hieroglyph','hex'].includes(toolId));
       this.updateLineCounter();
       this.updateStats();
       if (toolId === 'ipa') this.ipa?.focus();
@@ -604,7 +623,7 @@
         el.textContent = msg;
         clearTimeout(this.statusTimer);
         this.statusTimer = setTimeout(() => {
-          if (el.textContent === msg) el.textContent = 'Ready';
+          if (el.textContent === msg) el.textContent = 'ready';
         }, 4000);
       }
     },
@@ -649,11 +668,14 @@
     },
 
     selectTool(toolId, autoCollapse = true) {
+      if (this.hooks.allowTool && !this.hooks.allowTool(toolId)) return;
       this.disposeTool();
       if (toolId === 'inspect') toolId = 'unicode';
       this.activeToolId = toolId;
+      document.getElementById('tm-textarea').placeholder = 'enter or paste text here, or load a file...';
+      document.getElementById('tm-help-btn').dataset.manual = toolKey(toolId);
       this.activeRun = null;
-      this.setStatus('Ready');
+      this.setStatus('ready');
       const items = document.querySelectorAll('.tm-tool-item');
       items.forEach(el => {
         if (el.dataset.toolId === toolId) {
@@ -672,6 +694,7 @@
         const win = this.modalEl.querySelector('.tm-window');
         if (win) {
           win.classList.toggle('tm-tool-ipa', toolId === 'ipa');
+          win.classList.toggle('tm-tool-icon', toolId === 'icon');
           win.classList.toggle('tm-tool-markdown', toolId === 'markdown');
           win.classList.toggle('tm-tool-browser', ['cuneiform','hieroglyph','hex'].includes(toolId));
           win.classList.toggle('tm-tool-signs', ['cuneiform','hieroglyph'].includes(toolId));
@@ -691,6 +714,7 @@
       if (autoCollapse) {
         this.collapseSidebar(true);
       }
+      this.hooks.onSelect?.(toolId);
     },
 
     updateLineCounter() {
@@ -736,6 +760,16 @@
       if (!pane) return;
 
       const tool = toolbox.tools[toolKey(toolId)];
+      if (toolId === 'icon') {
+        pane.innerHTML = '<div role="status">loading icon studio…</div>';
+        const pending = this.view = {};
+        loadStudio().then(() => {
+          if (this.view === pending) this.view = window.IconStudio.mount(pane);
+        }).catch(error => {
+          if (this.view === pending) pane.textContent = error.message;
+        });
+        return;
+      }
       if (toolId === 'ipa') { this.ipa = window.TextEngine.mountIPA(pane, this); return; }
       if (tool) return renderFields(pane, tool);
       let html = '';
@@ -748,7 +782,7 @@
               <label class="tm-checkbox-label"><input type="checkbox" id="tm-cnt-freq" checked> calculate word frequency</label>
             </div>
             <div class="tm-control-row">
-              <span>Custom search query:</span>
+              <span>custom search query:</span>
               <input type="text" class="tm-input" id="tm-cnt-query" placeholder="enter word or phrase to count" style="width: 260px;">
               <label class="tm-checkbox-label"><input type="checkbox" id="tm-cnt-case"> case sensitive</label>
               <label class="tm-checkbox-label"><input type="checkbox" id="tm-cnt-regex"> regex</label>
@@ -759,9 +793,9 @@
           html = `
             <div class="tm-control-row">
               <span>find:</span>
-              <input type="text" class="tm-input" id="tm-rep-find" placeholder="Text or regex to find" style="flex:1; min-width:180px;">
+              <input type="text" class="tm-input" id="tm-rep-find" placeholder="text or regex to find" style="flex:1; min-width:180px;">
               <span>replace with:</span>
-              <input type="text" class="tm-input" id="tm-rep-with" placeholder="Replacement string" style="flex:1; min-width:180px;">
+              <input type="text" class="tm-input" id="tm-rep-with" placeholder="replacement string" style="flex:1; min-width:180px;">
             </div>
             <div class="tm-control-row">
               <label class="tm-checkbox-label"><input type="checkbox" id="tm-rep-global" checked> global</label>
@@ -773,12 +807,12 @@
         case 'case':
           html = `
             <div class="tm-control-row">
-              <span>Target case format:</span>
+              <span>target case format:</span>
               <select class="tm-select" id="tm-case-mode">
                 <option value="upper">UPPERCASE</option>
                 <option value="lower">lowercase</option>
-                <option value="title">Title Case (First Letter Each Word)</option>
-                <option value="sentence">Sentence case (First letter each sentence)</option>
+                <option value="title">title case (first letter of each word)</option>
+                <option value="sentence">sentence case (first letter of each sentence)</option>
                 <option value="camel">camelCase</option>
                 <option value="snake">snake_case</option>
                 <option value="kebab">kebab-case</option>
@@ -1160,7 +1194,7 @@
         case 'diff':
           html = `
             <div class="tm-control-row" style="justify-content: space-between;">
-              <span class="c-accent ansi-bold">Comparison Text (Text 2):</span>
+              <span class="c-accent ansi-bold">comparison text (text 2):</span>
               <div style="display: flex; gap: 6px;">
                 <label class="tm-btn" style="cursor:pointer;">
                   load text 2
@@ -1301,7 +1335,7 @@
                     <option value="Q">Q (~25%)</option>
                   </select>
                   <span>mask:</span>
-                  <select class="tm-select" id="tm-mqr-mask" style="width: 80px;" title="Mask pattern (0-3 or auto)">
+                  <select class="tm-select" id="tm-mqr-mask" style="width: 80px;" title="mask pattern (0-3 or auto)">
                     <option value="-1" selected>auto</option>
                     <option value="0">0</option>
                     <option value="1">1</option>
@@ -1415,7 +1449,7 @@
                   <span>version:</span>
                   <input type="number" class="tm-input" id="tm-hx-version" value="0" min="0" max="84" style="width: 50px;" title="0 for auto version (1 to 84)">
                   <span>mask:</span>
-                  <select class="tm-select" id="tm-hx-mask" style="width: 80px;" title="Mask pattern (1-4 or auto)">
+                  <select class="tm-select" id="tm-hx-mask" style="width: 80px;" title="mask pattern (1-4 or auto)">
                     <option value="0" selected>auto</option>
                     <option value="1">mask 1</option>
                     <option value="2">mask 2</option>
@@ -1606,7 +1640,7 @@
               </div>
               <div id="tm-bc-preview-box" class="tm-barcode-preview-container">
                 <div id="tm-bc-svg-wrap" class="tm-barcode-svg-wrap"></div>
-                <div id="tm-bc-meta" class="tm-barcode-meta c-dim">Enter text to generate barcode</div>
+                <div id="tm-bc-meta" class="tm-barcode-meta c-dim">enter text to generate barcode</div>
               </div>
             </div>
           `;
@@ -1623,7 +1657,7 @@
                 <div style="flex: 1; min-width: 290px; display: flex; flex-direction: column; gap: 8px;">
 
                   <!-- File Upload Dropzone -->
-                  <div class="tm-decay-dropzone" id="tm-decay-dropzone" title="Drop file here or click to browse">
+                  <div class="tm-decay-dropzone" id="tm-decay-dropzone" title="drop file here or click to browse">
                     <div><span class="c-accent">drag & drop</span> an image (PNG/JPG), text file, or .idcy/.tdcy, or <span class="c-accent">browse</span></div>
                     <div class="c-dim" style="font-size:0.7rem; margin-top:2px;" id="tm-decay-dropzone-info">or type/paste text in the main editor above</div>
                     <input type="file" id="tm-decay-file-input" style="display:none;" accept="image/*,text/*,.txt,.md,.json,.csv,.idcy*,.tdcy*,*/*">

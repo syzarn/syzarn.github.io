@@ -53,7 +53,7 @@
     }
     const matches = (s,q) => [s.symbol,s.name,s.nameBn,s.section].some(x => x?.toLowerCase().includes(q.trim().toLowerCase()));
     const source = s => !s.audio ? '—' : s.audio.startsWith('https:') ? 'Wikimedia' : 'local';
-    define('ipa','interactive IPA chart','scripts & typography','Browse the International Phonetic Alphabet, play samples and insert symbols.',
+    define('ipa','interactive IPA chart','scripts & typography','browse the International Phonetic Alphabet, play samples and insert symbols.',
       '[simple|detailed] [symbol or name]  ·  ipa opens the chart', { mode:select('chart',modes) }, async (query,{mode}) => {
         const rows = (await chart(mode)).all.filter(s=>matches(s,query)).map(s=>[s.symbol,s.name,s.nameBn,s.section,source(s)]);
         return table(rows.length+' entries · ipa --ui for playback',['IPA','Name','বাংলা','Chart','Audio'],rows);
@@ -100,7 +100,7 @@
       function play() {
         stop();
         if (!selection?.audio) return;
-        const sample = player = new Audio(selection.audio.replace(/^\/assets\//,'assets/'));
+        const sample = player = new Audio(engine.assetURL(selection.audio.replace(/^\/assets\//,'assets/')));
         sample.onplaying = () => { if (player===sample) wb.setStatus('Playing ' + selection.symbol); };
         sample.onended = () => { if (player===sample) wb.setStatus('Ready'); };
         sample.play().catch(() => {

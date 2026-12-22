@@ -54,12 +54,12 @@
         return out;
       }).join('\n');
     }
-    define('banglanum','সংখ্যা কথায় · number words',category,'Spell numbers with লাখ and কোটি. Accepts Bengali or Latin digits, one number per line.',
+    define('banglanum','সংখ্যা কথায় · number words',category,'spell numbers with লাখ and কোটি. accepts Bengali or Latin digits, one number per line.',
       '[numbers]',{},text=>spellLines(text));
-    define('currency','টাকা ও পয়সা · taka in words',category,'Write taka and paisa amounts in words, one per line.',
+    define('currency','টাকা ও পয়সা · taka in words',category,'write taka and paisa amounts in words, one per line.',
       '[bn|en] [amounts]',{lang:select('language',['bn','en'])},(text,o)=>spellLines(text,o.lang),['lang']);
 
-    define('bnclean','বাংলা মুদ্রণশৈলী · typography',category,'Normalize Bengali punctuation and spacing. Preserve paragraph breaks and joiners.',
+    define('bnclean','বাংলা মুদ্রণশৈলী · typography',category,'normalize Bengali punctuation and spacing. preserve paragraph breaks and joiners.',
       '[--danda] [text]',{danda:input('replace sentence-final periods with ।',false,'checkbox')},(text,{danda})=>{
         let out = text.normalize('NFC').replace(/[\p{Zs}\t]+/gu,' ').replace(/ +([।॥,;:!?…])/g,'$1')
           .replace(/([।॥,;:!?…])(?=[\p{L}])/gu,'$1 ').replace(/\.{3}/g,'…')
@@ -84,11 +84,11 @@
         return s.t(text,from,to);
       } finally { consonants['व']=old; }
     }
-    define('bnroman','বাংলা রোমানীকরণ · romanization',category,'Transliterate Bengali spelling, including inherent vowels. IAST, ISO and ASCII schemes.',
+    define('bnroman','বাংলা রোমানীকরণ · romanization',category,'transliterate Bengali spelling, including inherent vowels. IAST, ISO and ASCII schemes.',
       '['+roman.join('|')+'] [text]',{to:select('scheme',roman)},(text,{to})=>transliterate(text,{from:'bengali',to}),['to']);
-    define('translit','multiscript transliteration','scripts & typography','Convert Indic scripts and romanization schemes with Sanscript. Script inventories differ, so some distinctions may be lost.',
+    define('translit','multiscript transliteration','scripts & typography','convert Indic scripts and romanization schemes with Sanscript. script inventories differ, so some distinctions may be lost.',
       '<from> <to> [text]',{from:select('from',scripts),to:select('to',['iast',...scripts.filter(s=>s!=='iast')])},transliterate,['from','to']);
-    define('bnphonetic','ফোনেটিক · phonetic typing',category,'Type Latin letters using Avro Phonetic. Try ami banglay gan gai. Use result to accept the preview.',
+    define('bnphonetic','ফোনেটিক · phonetic typing',category,'type Latin letters using Avro Phonetic. try ami banglay gan gai. use result to accept the preview.',
       '[text]',{live:input('live preview',true,'checkbox')},async text=>(await load('avro')).Avro.Phonetic.parse(text));
 
     function scanWord(word) {
@@ -104,7 +104,7 @@
         return {part,closed,final:i===units.length-1};
       });
     }
-    define('bnmeter','ছন্দ · metre estimate',category,'Heuristic only. Each syllable counts once in দলবৃত্ত. Closed syllables count twice in সরলবৃত্ত, and at word ends in মিশ্রবৃত্ত. Check against recitation.',
+    define('bnmeter','ছন্দ · metre estimate',category,'heuristic only. each syllable counts once in দলবৃত্ত. closed syllables count twice in সরলবৃত্ত, and at word ends in মিশ্রবৃত্ত. check against recitation.',
       '[text]',{},text=>{
         const rows = text.split(/\r?\n/).map((line,i)=>{
           const words = (line.normalize('NFC').match(/[\u0981-\u09e3\u09f0\u09f1\u200c\u200d]+/g)||[]).map(scanWord);

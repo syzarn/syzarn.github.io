@@ -954,7 +954,12 @@ const SBCS_TABLES = {
       material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
 
+  // The workbench is served from both the site root and the nested GUI.
+  const assetRoot = typeof document !== 'undefined' && document.currentScript?.src;
+  const assetURL = path => assetRoot ? new URL(path, new URL('../', assetRoot)).href : path;
+
   const TextEngine = {
+    assetURL,
     async encrypt(text, password) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -6038,27 +6043,12 @@ const SBCS_TABLES = {
       _loadScriptAsset(src, onLoaded) {
         if (typeof document === 'undefined') return Promise.resolve(typeof onLoaded === 'function' ? onLoaded() : null);
         return new Promise((resolve) => {
-          const existing = document.querySelector(`script[src="${src}"]`) || document.querySelector(`script[src="./${src}"]`);
-          if (existing) {
-            resolve(typeof onLoaded === 'function' ? onLoaded() : null);
-            return;
-          }
+          const url = assetURL(src);
+          const done = () => resolve(typeof onLoaded === 'function' ? onLoaded() : null);
+          if (Array.from(document.scripts).some(script => script.src === url)) return done();
           const script = document.createElement('script');
-          script.src = src;
-          script.onload = () => {
-            resolve(typeof onLoaded === 'function' ? onLoaded() : null);
-          };
-          script.onerror = () => {
-            if (!src.startsWith('./') && !src.startsWith('/')) {
-              const fallback = document.createElement('script');
-              fallback.src = './' + src;
-              fallback.onload = () => resolve(typeof onLoaded === 'function' ? onLoaded() : null);
-              fallback.onerror = () => resolve(typeof onLoaded === 'function' ? onLoaded() : null);
-              document.head.appendChild(fallback);
-              return;
-            }
-            resolve(typeof onLoaded === 'function' ? onLoaded() : null);
-          };
+          script.src = url;
+          script.onload = script.onerror = done;
           document.head.appendChild(script);
         });
       },
@@ -6094,7 +6084,7 @@ const SBCS_TABLES = {
         }
 
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          this.corePropsLoading = fetch(url)
+          this.corePropsLoading = fetch(assetURL(url))
             .then(res => {
               if (!res.ok) throw new Error(`HTTP ${res.status}`);
               return res.json();
@@ -6171,7 +6161,7 @@ const SBCS_TABLES = {
         }
 
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          this.unicodeDataLoading = fetch(url)
+          this.unicodeDataLoading = fetch(assetURL(url))
             .then(res => {
               if (!res.ok) throw new Error(`HTTP ${res.status}`);
               return res.text();
@@ -6289,7 +6279,7 @@ const SBCS_TABLES = {
           } catch (e) {}
         }
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          return fetch(jsonFile)
+          return fetch(assetURL(jsonFile))
             .then(r => {
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               return r.json();
@@ -6332,7 +6322,7 @@ const SBCS_TABLES = {
           } catch (e) {}
         }
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          return fetch('files/unicode-data/rsindex.json')
+          return fetch(assetURL('files/unicode-data/rsindex.json'))
             .then(r => {
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               return r.json();
@@ -6398,7 +6388,7 @@ const SBCS_TABLES = {
           } catch (e) {}
         }
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          return fetch('files/unicode-data/cjk-pedagogy.json')
+          return fetch(assetURL('files/unicode-data/cjk-pedagogy.json'))
             .then(r => {
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               return r.json();
@@ -6484,7 +6474,7 @@ const SBCS_TABLES = {
 
         if (!this.cjkStrokesCache) {
           if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-            return fetch('files/unicode-data/cjk-strokes.json')
+            return fetch(assetURL('files/unicode-data/cjk-strokes.json'))
               .then(r => r.json())
               .then(data => {
                 this.cjkStrokesCache = data;
@@ -6541,7 +6531,7 @@ const SBCS_TABLES = {
           } catch (e) {}
         }
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          return fetch('files/unicode-data/unikemet.json')
+          return fetch(assetURL('files/unicode-data/unikemet.json'))
             .then(r => {
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               return r.json();
@@ -6584,7 +6574,7 @@ const SBCS_TABLES = {
           } catch (e) {}
         }
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          return fetch('files/unicode-data/nameslist.json')
+          return fetch(assetURL('files/unicode-data/nameslist.json'))
             .then(r => {
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               return r.json();
@@ -6634,7 +6624,7 @@ const SBCS_TABLES = {
           } catch (e) {}
         }
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          return fetch('files/unicode-data/security.json')
+          return fetch(assetURL('files/unicode-data/security.json'))
             .then(r => {
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               return r.json();
@@ -6677,7 +6667,7 @@ const SBCS_TABLES = {
           } catch (e) {}
         }
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
-          return fetch('files/unicode-data/emoji.json')
+          return fetch(assetURL('files/unicode-data/emoji.json'))
             .then(r => {
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               return r.json();

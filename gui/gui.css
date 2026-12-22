@@ -131,6 +131,209 @@ body {
   display: none;
 }
 
+.gui-utilities {
+  margin-top: 10px;
+  border-top: 1px solid var(--gui-line);
+  padding-top: 14px;
+}
+
+.gui-page.gui-tools {
+  max-width: 1180px;
+  --tool-muted: color-mix(in srgb, var(--text-color) 73%, var(--bg-color));
+}
+
+.gui-tools-head {
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  padding: 18px 0 14px;
+  margin-top: -18px;
+  background: var(--bg-color);
+  border-bottom: 1px solid var(--gui-line);
+}
+
+.gui-page.gui-tools h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  margin: 0 0 10px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.gui-tools h1 span {
+  font-size: .82rem;
+  font-weight: normal;
+  color: var(--tool-muted);
+}
+
+.gui-tool-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.gui-tool-filters :is(input, select) {
+  min-width: 0;
+  font: inherit;
+  font-size: .86rem;
+  padding: 9px 12px;
+  color: var(--text-color);
+  background: var(--gui-panel);
+  border: 1px solid var(--gui-line);
+  border-radius: 5px;
+}
+
+.gui-tool-filters input { flex: 3 1 18rem; }
+.gui-tool-filters select { flex: 1 1 14rem; cursor: pointer; }
+.gui-tool-filters input::placeholder { color: var(--tool-muted); }
+.gui-tool-filters input:focus { outline: 1px solid var(--accent-color); }
+
+.gui-page.gui-tools h2 {
+  margin: 22px 0 10px;
+  font-size: .92rem;
+  letter-spacing: .02em;
+}
+
+.gui-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 10px;
+}
+
+.gui-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px 15px;
+  border: 1px solid var(--gui-line);
+  border-radius: 6px;
+  color: var(--text-color);
+  text-decoration: none;
+  background: var(--gui-panel);
+  font-size: .9rem;
+  line-height: 1.4;
+  scroll-margin-top: 150px;
+}
+
+.gui-tool > span {
+  color: var(--tool-muted);
+  font-size: .8rem;
+}
+
+.gui-tool code {
+  margin-top: auto;
+  padding-top: 5px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--accent-color);
+  font: inherit;
+  font-size: .8rem;
+}
+
+.gui-tool:hover, .gui-tool:focus-visible {
+  border-color: var(--accent-color);
+  background: var(--gui-hover);
+}
+
+/* Embed the shared editor in the page, with one way back to the directory. */
+.gui .tm-modal {
+  position: static;
+  z-index: auto;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+}
+
+.gui .tm-window {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.gui .tm-sidebar, .gui .tm-sidebar-backdrop, .gui .tm-sidebar-toggle-btn,
+.gui .tm-title-name { display: none; }
+.gui .tm-header { gap: 8px; }
+.gui .tm-title .tm-badge {
+  background: none;
+  border: 0;
+  padding: 0;
+  max-width: none;
+  font-size: .94rem;
+  white-space: normal;
+}
+
+.gui :is(.tm-header, .tm-toolbar, .tm-controls-pane, .tm-stats-bar, .tm-line-counter) {
+  background-color: var(--gui-panel);
+  border-color: var(--gui-line);
+}
+
+.gui :is(.tm-btn, .tm-input, .tm-select, .tm-close-btn) {
+  background-color: var(--bg-color);
+  border-color: var(--gui-line);
+  color: var(--text-color);
+}
+
+.gui .tm-close-btn { order: -1; white-space: nowrap; }
+.gui :is(.tm-btn-primary, .tm-close-btn:hover, .tm-btn:hover) {
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+.gui .inv-tool-label { display: none; }
+.gui .tm-tool-invoice:not(.tm-editor-forced-open) .tm-stats-items { display: none; }
+.gui :is(.inv-workspace, .inv-editor-pane, .inv-topbar, .inv-canvas-toolbar, .inv-nav-tabs,
+          .inv-logo-zone, .inv-item-card, .inv-badge, .inv-tab-btn.active) {
+  background: var(--gui-panel);
+  border-color: var(--gui-line);
+}
+.gui :is(.inv-tab-btn:not(.active), .inv-label, .inv-sublabel, .inv-logo-drop-prompt,
+          .tm-tool-description, .tm-stats-bar, .tm-line-counter) {
+  color: color-mix(in srgb, var(--text-color) 70%, var(--bg-color));
+}
+.gui :is(.inv-canvas-viewport, .inv-tab-btn:hover, .inv-tab-btn.active) {
+  background: var(--gui-hover);
+}
+.gui .inv-tab-btn:hover { color: var(--accent-color); }
+.gui :is(.inv-section-title, .inv-section-header-row, .inv-item-header) { border-color: var(--gui-line); }
+
+@media (min-width: 769px) {
+  .gui-editing .gui-nav { display: none; }
+}
+
+@media (max-width: 768px) {
+  .gui-tools-head { top: -14px; }
+  .gui .tm-title .tm-badge { font-size: .8rem; }
+  .gui .inv-topbar-left { display: none; }
+  .gui .inv-topbar, .gui .inv-canvas-toolbar { padding: 6px 10px; }
+  .gui .inv-nav-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 4px 6px;
+  }
+  .gui .inv-tab-btn { padding: 4px 2px; }
+  .gui #inv-tab-btn-vintage { grid-column: 1 / -1; }
+}
+
+@media (max-width: 900px) {
+  .gui .inv-split-body { overflow-y: auto; }
+  .gui .inv-editor-pane { min-height: 225px; }
+  .gui .inv-preview-pane { min-height: 210px; }
+}
+
+@media (max-height: 520px) {
+  .gui .tm-main { overflow-y: auto; }
+  .gui .tm-tool-invoice .inv-workspace { overflow-y: auto; }
+  .gui .tm-tool-invoice .inv-split-body { flex: 1 0 300px; }
+}
+
 .gui-main {
   flex: 1;
   min-width: 0;

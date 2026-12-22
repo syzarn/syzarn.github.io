@@ -133,7 +133,8 @@
   const menu = $('gui-menu');
 
   nav.innerHTML = `<div class="gui-nav-title">profile</div>`
-    + Object.keys(SECTIONS).map(id => `<a href="#${id}" data-section="${id}">${id}</a>`).join('');
+    + Object.keys(SECTIONS).map(id => `<a href="#${id}" data-section="${id}">${id}</a>`).join('')
+    + '<div class="gui-nav-title gui-utilities">workbench</div><a href="#tools" data-section="tools">tools</a>';
 
   function setDrawer(open) {
     document.body.classList.toggle('gui-drawer-open', open);
@@ -142,10 +143,9 @@
 
   function show() {
     const wanted = location.hash.slice(1).toLowerCase();
-    const id = Object.prototype.hasOwnProperty.call(SECTIONS, wanted) ? wanted : DEFAULT_SECTION;
-    const section = SECTIONS[id];
-    main.innerHTML = `<article class="gui-page" data-section="${id}"><h1>${esc(section.title())}</h1>${section.body()}</article>`;
-    main.scrollTop = 0;
+    const tools = wanted === 'tools' || wanted.startsWith('tools/');
+    const id = tools ? 'tools' : Object.hasOwn(SECTIONS, wanted) ? wanted : DEFAULT_SECTION;
+    window.GuiTools.leave();
     for (const a of nav.querySelectorAll('a')) {
       if (a.dataset.section === id) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -153,6 +153,13 @@
     $('gui-path').textContent = `~/${id}`;
     document.title = `rsh · ${id}`;
     setDrawer(false);
+    if (tools) {
+      window.GuiTools.show(wanted.slice(6));
+    } else {
+      const section = SECTIONS[id];
+      main.innerHTML = `<article class="gui-page" data-section="${id}"><h1>${esc(section.title())}</h1>${section.body()}</article>`;
+      main.scrollTop = 0;
+    }
   }
 
   // theme and font pickers, starting from what the terminal last used

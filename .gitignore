@@ -1,0 +1,4 @@
+# Keep the original Icon Studio desktop fonts out of the site.
+/font/icon-studio-local/
+/font/icon-studio/**/*.otf
+/font/icon-studio/**/*.ttf
