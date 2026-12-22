@@ -354,42 +354,57 @@
     }
     files[dir+'icon.json']=utf8(JSON.stringify(data,null,2));
   }
-  async function output(p,assets,format,n,custom,progress=()=>{}) {
+  async function output(p,assets,format,n,custom,progress=()=>{},signal) {
+    const step=async text=>{
+      signal?.throwIfAborted();
+      progress(text);
+      if (signal) await new Promise(resolve=>setTimeout(resolve,0));
+      signal?.throwIfAborted();
+    };
+    await step('checking artwork');
     await S.fonts.ready(p);
     const name = p.name.replace(/[^\p{L}\p{N}_-]+/gu,'-') || 'icon';
     const liveFonts=new Set();
     const svg=async size=>S.vectorSVG(p,size,assets,await S.outlines(p),liveFonts);
     const result = (data,ext,type) => ({data,name:name+'.'+ext,type,
       ...(liveFonts.size?{notice:'SVG uses live text · '+[...liveFonts].join(', ')}:{})});
-    if (!p.layers.some(l=>!l.hidden && l.opacity)) throw Error('add a visible layer first');
-    if (!Number.isInteger(n) || n<1 || n>4096) throw Error('choose a size from 1 to 4096 px');
-    const check=S.validate(p,assets,format,n);
+    const check=S.validate(p,assets,format,n,custom);
     if (check.errors.length) throw Error(check.errors[0]);
+    await step('rendering artwork');
     if (format==='portable') return result(await S.portable(p,assets),'portable.studio.json','application/json');
     if (format==='svg') return result(await svg(n),'svg','image/svg+xml');
     const single = ['png','webp','ico','icns'].includes(format);
     const draw = (mask=p.mask,res=1024,layers=p.layers) => S.draw({...p,mask,layers},res,assets);
     if (single) {
       const target = format==='icns'?1024:format==='ico'?256:n;
-      const c = scaled(draw(p.mask,Math.max(512,target)),target);
-      if (format==='ico') return result(await ico(c),'ico','image/x-icon');
-      if (format==='icns') return result(await icns(c),'icns','image/icns');
-      return result(await toBlob(c,format),format,'image/'+format);
+      const master=draw(p.mask,Math.max(512,target)), c=scaled(master,target);
+      if (c!==master) master.width=0;
+      try {
+        if (format==='ico') return result(await ico(c),'ico','image/x-icon');
+        if (format==='icns') return result(await icns(c),'icns','image/icns');
+        return result(await toBlob(c,format),format,'image/'+format);
+      } finally { c.width=0; }
     }
     const files = {};
     const lib = await zip();
-    if (format==='xcode') await S.catalog(p,assets,files,lib,progress);
+    if (format==='xcode') await S.catalog(p,assets,files,lib,step);
+    if (format==='release') await S.release(p,assets,files,lib,step,check.warnings);
     if (format==='masters') {
-      progress('rendering 4096 px');
-      const master=draw(p.mask,4096);
-      try { await set(master,[1024,2048,4096],v=>name+'-'+v+'.png'); }
-      finally { master.width=0; }
+      await step('rendering 4096 px');
+      await set(draw(p.mask,4096),[1024,2048,4096],v=>name+'-'+v+'.png');
     }
-    async function set(c,sizes,filename) {
-      for (const dim of sizes) {
-        progress('rendering '+dim+' px');
-        files[filename(dim)] = await bytes(scaled(c,dim));
-      }
+    async function set(c,sizes,filename,rgb=false) {
+      try {
+        for (const dim of sizes) {
+          await step('rendering '+dim+' px');
+          const target=scaled(c,dim);
+          try {
+            const data=rgb?S.flatPNG(target,lib):await bytes(target);
+            for (const path of [filename(dim)].flat()) files[path]=data;
+          }
+          finally { if (target!==c) target.width=0; }
+        }
+      } finally { c.width=0; }
     }
     if (format==='icon') await appleExport(p,assets,name,files);
     if (format==='web') {
@@ -407,12 +422,16 @@
     }
     if (format==='apple') {
       const c = draw('square');
-      await set(c,[40,58,60,76,80,87,120,152,167,180,1024],v=>'ios/'+v+'.png');
-      await set(c,[48,55,58,80,88,100,172,196,216,1024],v=>'watch/'+v+'.png');
-      files[name+'.icns'] = await icns(draw('macOS'));
+      const ios=[40,58,60,76,80,87,120,152,167,180,1024], watch=[48,55,58,80,88,100,172,196,216,1024];
+      const paths=v=>[...(ios.includes(v)?['ios/'+v+'.png']:[]),...(watch.includes(v)?['watch/'+v+'.png']:[])];
+      await set(c,[...new Set([...ios,...watch])],paths,S.coverage(c).opaque);
+      await step('rendering macOS');
+      const mac=draw('macOS');
+      try {files[name+'.icns'] = await icns(mac);}
+      finally {mac.width=0;}
     }
     if (format==='android') {
-      const visible = p.layers.filter(l=>!l.hidden);
+      const visible = p.layers.filter(l=>!l.hidden && S.resolve(l,p.mode).opacity);
       if (visible.length<2) throw Error('Android needs a bottom background and at least one foreground layer');
       const density = {108:'mdpi',162:'hdpi',216:'xhdpi',324:'xxhdpi',432:'xxxhdpi'};
       for (const [part,layers] of [['background',visible.slice(0,1)],['foreground',visible.slice(1)]]) {
@@ -422,11 +441,11 @@
       files['store.png'] = await bytes(draw('square',512));
     }
     if (format==='social' || format==='sizes') {
-      const list = format==='social'?[180,320,400,800,1080]:[...new Set(custom.trim().split(/[,\s]+/).map(Number))];
-      if (list.length>20 || list.some(v=>!Number.isInteger(v)||v<1||v>4096) || list.reduce((a,v)=>a+v*v,0)>36000000) throw Error('use up to 20 sizes from 1–4096 px, under 36 MP total');
+      const list = format==='social'?[180,320,400,800,1080]:S.sizes(custom);
       await set(draw(p.mask,Math.max(512,...list)),list,v=>name+'-'+v+'.png');
     }
     if (!Object.keys(files).length) throw Error('unknown export format');
+    await step('packing '+Object.keys(files).length+' files');
     return result(lib.zipSync(files,{level:0}),format+'.zip','application/zip');
   }
   Object.assign(S,{id,normalize,source,prepare,decode,vectorOK,scaled,toBlob,output,

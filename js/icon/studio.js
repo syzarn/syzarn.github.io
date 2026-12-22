@@ -35,6 +35,7 @@
     return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${symbols[key]}"/></svg>`;
   }
   const formats = [
+    ['release','iOS release kit · ZIP'],
     ['png','PNG'],['webp','WebP'],['svg','SVG'],['ico','Windows · ICO'],['icns','macOS · ICNS'],
     ['xcode','Xcode · Assets.xcassets ZIP'],['masters','1024–4096 px · PNG ZIP'],['portable','portable project · JSON'],
     ['sizes','custom sizes · ZIP'],['web','favicons & web app · ZIP'],['apple','Apple app icons · ZIP'],
@@ -55,30 +56,30 @@
   }
   const layerActions = [['up','move up'],['down','move down'],['copy','duplicate'],['group','group or ungroup'],['trash','delete']];
   const storeName = 'icon-studio';
-  let current, database;
-  function draft(write) {
-    if (database) return transact(database,write);
-    return new Promise((resolve,reject)=>{
+  let current, connecting;
+  async function projects(mode,operation) {
+    if (!window.indexedDB) throw Error('local storage unavailable · save a JSON copy');
+    connecting ??= new Promise((resolve,reject)=>{
       const open = indexedDB.open(storeName,1);
       open.onupgradeneeded = () => open.result.createObjectStore('projects');
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
-        database = open.result;
-        database.onversionchange = () => { database.close(); database=null; };
-        database.onclose = () => { database=null; };
-        resolve(transact(database,write));
+        const db = open.result;
+        db.onversionchange = () => { db.close(); connecting=null; };
+        db.onclose = () => { connecting=null; };
+        resolve(db);
       };
-    });
-  }
-  function transact(db,write) {
+    }).catch(err=>{connecting=null;throw err;});
+    const db=await connecting;
     return new Promise((resolve,reject)=>{
-      const tx = db.transaction('projects',write?'readwrite':'readonly');
-      const store = tx.objectStore('projects');
-      const request = write ? store.put(write,'draft') : store.get('draft');
+      const tx = db.transaction('projects',mode);
+      const request=operation(tx.objectStore('projects'));
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(tx.error);
     });
   }
+  const draft=write=>write?projects('readwrite',store=>store.put(write,'draft')):
+    projects('readonly',store=>store.get('draft'));
   S.mount = pane => {
     pane.innerHTML = `<section class="is" data-panel="canvas" aria-label="icon studio" tabindex="-1">
       <div class="is-bar">
@@ -185,7 +186,10 @@
       clearTimeout(saveTimer);
       if (!dirty) return;
       dirty=false;
-      draft(p).catch(()=>message('local storage unavailable · save a JSON copy'));
+      draft(p).catch(()=>{
+        dirty=true;
+        message('autosave unavailable · save a JSON copy');
+      });
     }
     function changed() {
       // The autosaved draft should not retain artwork removed from the document.
@@ -479,21 +483,61 @@
       if (!dialog.open) dialog.showModal();
     }
     const projectFile = file=>file.name==='icon.json'||/\.(json|zip)$/i.test(file.name);
+    async function loadProject(next,guard) {
+      // Keep imported asset IDs independent of earlier versions in the undo stack.
+      const keys=new Map(Object.keys(next.assets).map(k=>[k,S.id()]));
+      next.assets=Object.fromEntries([...keys].map(([key,fresh])=>[fresh,next.assets[key]]));
+      for (const l of next.layers) {
+        if (keys.has(l.src)) l.src=keys.get(l.src);
+        if (keys.has(l.font)) l.font=keys.get(l.font);
+      }
+      await S.prepare(next,assets);
+      if (disposed || (guard && (!dialog.open || !guard.isConnected))) return false;
+      replace(next);
+      return true;
+    }
+    async function versionList() {
+      const list=$('.is-versions');
+      // Read only keys. Unopened copies can contain megabytes of artwork.
+      const keys=await projects('readonly',store=>store.getAllKeys(IDBKeyRange.bound(['version'],['version',[]])));
+      if (!list.isConnected) return;
+      list.replaceChildren();
+      if (!keys.length) list.textContent='no versions saved yet';
+      for (const key of keys.reverse()) {
+        const [,time,,name,count]=key;
+        const row=document.createElement('div');
+        row.className='is-version';
+        row.innerHTML=`<span>${esc(name)}<small>${new Date(time).toLocaleString()} · ${count} layers</small></span>
+          <button type="button" class="is-restore">restore</button>
+          <button type="button" class="is-remove" aria-label="delete version" title="delete version">${glyph('trash')}</button>`;
+        row.querySelector('.is-restore').onclick=async e=>{
+          e.target.disabled=true;
+          try {
+            const data=await projects('readonly',store=>store.get(key));
+            if (!data) throw Error('version unavailable · reopen the list');
+            if (await loadProject(S.normalize(data),row)) message('version restored · undo returns to the previous draft');
+          } catch (err) {if (row.isConnected) error(err);}
+          finally {e.target.disabled=false;}
+        };
+        row.querySelector('.is-remove').onclick=()=>{
+          row.innerHTML=`<span>delete ${esc(name)}?</span><button type="button">cancel</button><button type="button">delete</button>`;
+          row.querySelector('button').onclick=()=>versionList().catch(error);
+          row.lastElementChild.onclick=async()=>{
+            try {
+              await projects('readwrite',store=>store.delete(key));
+              if (row.isConnected) await versionList();
+            } catch (err) {error(err);}
+          };
+        };
+        list.append(row);
+      }
+    }
     async function importFiles(files) {
       if (!files.length) return;
       message('reading files…');
       if (files.some(projectFile)) {
         const next=await S.open(files);
-        // Keep an opened project's asset IDs independent of the undo stack.
-        const keys = new Map(Object.keys(next.assets).map(k=>[k,S.id()]));
-        next.assets = Object.fromEntries([...keys].map(([key,fresh])=>[fresh,next.assets[key]]));
-        for (const l of next.layers) {
-          if (keys.has(l.src)) l.src=keys.get(l.src);
-          if (keys.has(l.font)) l.font=keys.get(l.font);
-        }
-        await S.prepare(next,assets);
-        if (disposed) return;
-        replace(next);
+        if (!await loadProject(next)) return;
         message(files.length>1 || /\.zip$/i.test(files[0].name)?'experimental import · check layer effects and positions':'project opened');
         return;
       }
@@ -529,9 +573,10 @@
 
     function exportInfo() {
       const format=$('.is-format').value;
-      $('.is-px').hidden=!['png','svg','webp'].includes(format);
+      $('.is-px').hidden=!S.sized(format);
       $('.is-sizes').hidden=format!=='sizes';
       const hint = {
+        release:'iOS asset catalog, appearance previews, overview and check report. the catalog uses the default artwork and its dark and tinted variations.',
         xcode:'iOS, iPadOS, watchOS and macOS · unmasked default, grayscale tint and separate dark foreground when available',
         masters:'one high-resolution render · three PNGs at 1024, 2048 and 4096 px with the selected mask and appearance',
         portable:'reopen with open · embedded artwork and imported fonts. library and system text become recolourable images. save keeps text editable.',
@@ -546,12 +591,22 @@
       };
       $('.is-note').textContent = hint[format] || 'current mask and appearance · transparent areas preserved';
       const size=Number($('.is-px input').value);
-      const resolution=format==='masters'?4096:$('.is-px').hidden?1024:size;
-      const {errors,warnings}=S.validate(p,assets,format,resolution);
-      if (!$('.is-px').hidden && (!Number.isInteger(size) || size<1 || size>4096)) errors.push('choose a size from 1 to 4096 px');
+      const {errors,warnings}=S.validate(p,assets,format,size,$('.is-sizes input').value);
+      const strip=$('.is-proof');
+      const catalog=['release','xcode'].includes(format);
+      strip.hidden=!catalog;
+      if (catalog && !strip.childElementCount) {
+        for (const mode of ['default','dark','tinted','clear']) {
+          const fig=document.createElement('figure'),label=document.createElement('figcaption');
+          label.textContent=mode;
+          fig.append(S.draw({...p,mode,mask:'iOS'},144,assets),label);
+          strip.append(fig);
+        }
+      }
       const status=$('.is-check');
       status.textContent=[...errors,...warnings].join(' · ') || 'artwork checks passed';
       status.classList.toggle('is-invalid',!!errors.length);
+      status.classList.toggle('is-warning',!!warnings.length && !errors.length);
       action('download').disabled=!!errors.length;
     }
     function palette() {
@@ -734,7 +789,28 @@
         return;
       }
       if (cmd==='blank' || cmd==='demo') return replace(S.project(cmd==='demo'));
-      if (cmd==='open') return openDialog('open project',`<p>open an editable JSON project or a zipped Apple .icon folder. Apple import is experimental.</p><div class="is-row">${button('file','JSON or ZIP')}${button('folder','.icon folder')}</div><p class="is-note"></p>`);
+      if (cmd==='open') {
+        openDialog('open project',`<p>open an editable JSON project or a zipped Apple .icon folder. Apple import is experimental.</p>
+          <div class="is-row">${button('file','JSON or ZIP')}${button('folder','.icon folder')}</div>
+          <h4>local versions</h4><p>keep a copy in this browser, including imported artwork and fonts. save a JSON file for a backup elsewhere.</p>
+          <div class="is-row is-version-add"><input aria-label="version name" maxlength="64" placeholder="version name" value="${esc(p.name)}">${button('version','save version')}</div>
+          <div class="is-versions"></div><p class="is-note" role="status"></p>`);
+        return versionList();
+      }
+      if (cmd==='version') {
+        const name=$('.is-version-add input').value.trim() || p.name || 'untitled';
+        const key=['version',Date.now(),S.id(),name,p.layers.length];
+        const copy=S.normalize(p);
+        el.disabled=true;
+        try {
+          await projects('readwrite',store=>store.add(copy,key));
+          if (el.isConnected) {
+            $('.is-note').textContent='version saved in this browser';
+            await versionList();
+          }
+        } finally {el.disabled=false;}
+        return;
+      }
       if (cmd==='file') return $('.is-project').click();
       if (cmd==='folder') return $('.is-folder').click();
       if (cmd==='import') return $('.is-art-file').click();
@@ -798,28 +874,36 @@
         openDialog('export icon',`<label>format<select class="is-format">${options(formats,'png')}</select></label>
           <label class="is-px">size in px<input type="number" min="1" max="4096" value="1024"></label>
           <label class="is-sizes">sizes<input value="16, 32, 64, 128, 256, 512, 1024"></label>
-          <p class="is-note" role="status"></p><p class="is-check" role="status"></p>${button('download','download')}`);
+          <div class="is-proof" aria-label="iOS appearance previews" hidden></div>
+          <p class="is-note" role="status"></p><p class="is-check" role="status"></p>
+          <div class="is-row">${button('download','download')}<progress class="is-progress" aria-label="export in progress" hidden></progress>
+          <button type="button" data-action="cancel-export" hidden>cancel</button></div>`);
         return exportInfo();
       }
+      if (cmd==='cancel-export') return dialog.close();
       if (cmd==='download') {
-        el.disabled=true;
-        $('.is-format').disabled=true;
-        $('.is-px input').disabled=true;
-        const note=$('.is-note');
+        const controls=[el,$('.is-format'),$('.is-px input'),$('.is-sizes input')];
+        for (const control of controls) control.disabled=true;
+        const note=$('.is-note'),bar=$('.is-progress'),cancel=action('cancel-export');
+        const job=new AbortController();
+        const abort=()=>job.abort();
+        dialog.addEventListener('close',abort);
+        bar.hidden=cancel.hidden=false;
         note.textContent='rendering…';
         try {
-          const out=await S.output(p,assets,$('.is-format').value,Number($('.is-px input').value),$('.is-sizes input').value,t=>note.textContent=t);
-          if (!disposed && dialog.open && note.isConnected) {
+          const out=await S.output(snapshot().project,assets,$('.is-format').value,Number($('.is-px input').value),
+            $('.is-sizes input').value,t=>note.textContent=t,job.signal);
+          if (!job.signal.aborted && !disposed && dialog.open && note.isConnected) {
             download(out.data,out.name,out.type);
             message('exported '+out.name+(out.notice?' · '+out.notice:''));
             dialog.close();
           }
+        } catch (err) {
+          if (!job.signal.aborted && note.isConnected && dialog.open) throw err;
         } finally {
-          el.disabled=false;
-          if (el.isConnected) {
-            $('.is-format').disabled=false;
-            $('.is-px input').disabled=false;
-          }
+          dialog.removeEventListener('close',abort);
+          bar.hidden=cancel.hidden=true;
+          for (const control of controls) control.disabled=false;
         }
         return;
       }
@@ -841,7 +925,7 @@
     };
     root.oninput=e=>{
       const el=e.target, {project,field}=el.dataset;
-      if (el.matches('.is-px input')) return exportInfo();
+      if (el.matches('.is-px input,.is-sizes input')) return exportInfo();
       if (el.matches('.is-zoom')) {editing=el;return resize();}
       if (initial) return;
       if (el.hasAttribute('data-stop')) {

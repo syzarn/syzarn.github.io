@@ -158,6 +158,15 @@
 .is-body p {max-width:44ch;line-height:1.6;margin:5px 0 16px;color:var(--hint);}
 .is-body .is-check {padding:8px 10px;border-left:2px solid var(--accent);background:var(--mid);color:var(--ink);}
 .is-body .is-invalid {border-left-color:#ef7566;}
+.is-body .is-warning {border-left-color:#f4b54c;}
+.is-proof {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 0 10px;margin-top:12px;border-block:1px solid var(--line);}
+.is-proof canvas {width:min(100%,68px);height:auto;}
+.is-progress {accent-color:var(--accent);min-width:0;flex:1;height:6px;}
+.is-version-add input {flex:1;}
+.is-versions {margin-top:14px;max-height:31dvh;overflow:auto;font-size:.76rem;color:var(--hint);}
+.is-version {display:flex;align-items:center;gap:6px;padding-block:9px;border-top:1px solid var(--line);color:var(--ink);}
+.is-version span {min-width:0;flex:1;overflow-wrap:anywhere;}
+.is-version small {display:block;color:var(--hint);font-size:.68rem;}
 .is-body .is-row {flex-wrap:wrap;}
 .is [data-action=edit-path] {width:100%;margin-bottom:9px;}
 .is-path {width:min(620px,80vw);}

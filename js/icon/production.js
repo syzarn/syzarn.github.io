@@ -5,6 +5,14 @@
   const json=value=>new TextEncoder().encode(JSON.stringify(value,null,2));
   const png=async canvas=>new Uint8Array(await (await S.toBlob(canvas)).arrayBuffer());
   const visible=(p,mode)=>p.layers.map(l=>S.resolve(l,mode)).filter(l=>!l.hidden && l.opacity);
+  const sized=format=>['png','svg','webp'].includes(format);
+  function sizes(custom='') {
+    const values=custom.trim().split(/[,\s]+/);
+    const list=[...new Set(values.map(Number))];
+    if (values.some(v=>!/^\d+$/.test(v)) || list.length>20 || list.some(v=>v<1 || v>4096) ||
+        list.reduce((sum,v)=>sum+v*v,0)>36000000) throw Error('use 1–20 sizes from 1–4096 px, up to 36 MP total');
+    return list;
+  }
   const frame=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
   function coverage(c) {
     const d=frame(c);
@@ -16,13 +24,21 @@
     }
     return {any,opaque};
   }
-  function validate(p,assets,format,resolution=1024) {
-    const catalog=format==='xcode', mode=catalog || format==='icon'?'default':p.mode;
+  function validate(p,assets,format,resolution=1024,custom) {
+    const catalog=format==='xcode' || format==='release', mode=catalog || format==='icon'?'default':p.mode;
     const layers=visible(p,mode), errors=[], warnings=[];
+    if (sized(format) && (!Number.isInteger(resolution) || resolution<1 || resolution>4096)) errors.push('choose a size from 1 to 4096 px');
+    if (!sized(format)) resolution=({ico:256,android:512,social:1080,masters:4096})[format] || 1024;
+    if (format==='sizes') {
+      try { resolution=Math.max(...sizes(custom)); }
+      catch (err) { errors.push(err.message); }
+    }
     const square=S.draw({...p,mode,mask:'square'},192,assets);
     const {any,opaque}=coverage(square);
+    square.width=0;
     if (!any) errors.push('no visible artwork on the canvas');
     if (catalog && !opaque) errors.push('add an opaque, full-size background for the default iOS icon');
+    if (format==='apple' && !opaque) warnings.push('transparent PNGs · use an opaque background for iOS delivery');
     if (format==='android' && layers.length<2) errors.push('add a separate foreground for Android');
     if (format==='icon' && layers.some(l=>l.fill==='radial' || l.colors.length)) {
       warnings.push('radial and multi-stop fills will be baked into the artwork');
@@ -30,9 +46,10 @@
     if (format==='icon' && layers.some(l=>l.glass)) warnings.push('Apple may render reflections and lens depth differently');
     if (format==='icon' && layers.some(l=>l.combined && l.operation!=='union')) warnings.push('each boolean cutout becomes one PNG layer · save JSON to keep its parts');
     if (catalog && layers.length===1) warnings.push('Xcode will derive dark appearance if the artwork has no separate foreground');
-    if (!catalog && format!=='icon' && any && !['square','favicon'].includes(p.mask)) {
+    if (!catalog && !['icon','apple','android','portable'].includes(format) && any && !['square','favicon'].includes(p.mask)) {
       const masked=S.draw({...p,mode},128,assets);
       if (!coverage(masked).any) errors.push('all artwork is outside the selected mask');
+      masked.width=0;
     }
     for (const l of layers) {
       const img=l.type==='image' && assets.get(l.src);
@@ -88,25 +105,33 @@
     return out;
   }
 
-  async function catalog(p,assets,files,lib,progress) {
+  async function catalog(p,assets,files,lib,progress,iosOnly=false) {
     const root='Assets.xcassets/', dir=root+'AppIcon.appiconset/';
     const info={author:'xcode',version:1}, images=[];
     const add=(filename,data,meta)=>{files[dir+filename]=data;images.push({filename,...meta});};
     const single={idiom:'universal',platform:'ios',size:'1024x1024'};
     const variant=value=>({...single,appearances:[{appearance:'luminosity',value}]});
     const draw=(mode,mask='square',layers=p.layers)=>S.draw({...p,mode,mask,layers},1024,assets);
-    progress('rendering iOS and watchOS');
+    await progress('rendering default icon');
     const normal=draw('default');
     const rgb=flatPNG(normal,lib);
     add('ios.png',rgb,single);
-    add('watch.png',rgb,{...single,platform:'watchos'});
+    normal.width=0;
+    if (!iosOnly) add('watch.png',rgb,{...single,platform:'watchos'});
     // Keep the user's dark foreground overrides over a transparent base.
     const dark=visible(p,'dark');
-    if (dark.length>1 && coverage(draw('dark','square',[dark[0]])).opaque) dark.shift();
+    await progress('checking dark foreground');
+    if (dark.length>1 && !dark[0].combined) {
+      const base=draw('dark','square',[dark[0]]);
+      if (coverage(base).opaque) dark.shift();
+      base.width=0;
+    }
     if (dark.length) {
       const fg=draw('dark','square',dark), alpha=coverage(fg);
       if (alpha.any && !alpha.opaque) add('ios-dark.png',await png(fg),variant('dark'));
+      fg.width=0;
     }
+    await progress('rendering grayscale tint');
     const tint=draw('default','square',visible(p,'tinted'));
     if (coverage(tint).any) {
       const g=tint.getContext('2d');
@@ -114,14 +139,79 @@
       g.fillStyle='#000';g.fillRect(0,0,1024,1024);
       add('ios-tinted.png',flatPNG(tint,lib,true),variant('tinted'));
     }
-    progress('rendering macOS');
-    const mac=draw('default','macOS');
-    for (const pt of [16,32,128,256,512]) for (const scale of [1,2]) {
-      const size=pt+'x'+pt;
-      add('mac-'+pt+'@'+scale+'x.png',await png(S.scaled(mac,pt*scale)),{idiom:'mac',size,scale:scale+'x'});
+    tint.width=0;
+    if (!iosOnly) {
+      await progress('rendering macOS');
+      const mac=draw('default','macOS');
+      for (const pt of [16,32,128,256,512]) for (const scale of [1,2]) {
+        const size=pt+'x'+pt;
+        const scaled=S.scaled(mac,pt*scale);
+        add('mac-'+pt+'@'+scale+'x.png',await png(scaled),{idiom:'mac',size,scale:scale+'x'});
+        if (scaled!==mac) scaled.width=0;
+      }
+      mac.width=0;
     }
     files[root+'Contents.json']=json({info});
     files[dir+'Contents.json']=json({images,info});
+    return images;
+  }
+
+  // Keep simulated appearances out of the Xcode asset catalog.
+  async function release(p,assets,files,lib,progress,warnings) {
+    const records=await catalog(p,assets,files,lib,progress,true);
+    const report={name:p.name,assets:[],previews:[],warnings:[...warnings]};
+    await progress('checking catalog files');
+    for (const {filename} of records) {
+      const file=files['Assets.xcassets/AppIcon.appiconset/'+filename];
+      const bitmap=await createImageBitmap(new Blob([file],{type:'image/png'}));
+      const {width,height}=bitmap;
+      bitmap.close();
+      if (width!==1024 || height!==1024) throw Error('unexpected dimensions for '+filename);
+      report.assets.push({filename,width,height,channels:({0:'gray',2:'RGB',6:'RGBA'})[file[25]]});
+    }
+    for (const mode of ['dark','tinted']) {
+      if (!records.some(r=>r.filename==='ios-'+mode+'.png')) report.warnings.push('no separate '+mode+' asset · use automatic appearance');
+    }
+    const sheet=S.surface(1360);
+    sheet.height=888;
+    const g=sheet.getContext('2d');
+    g.imageSmoothingQuality='high';
+    g.fillStyle='#131418';g.fillRect(0,0,1360,888);
+    g.fillStyle='#f5f6fa';g.font='600 38px system-ui';
+    g.fillText(p.name || 'untitled',52,68,845);
+    g.textAlign='right';g.fillStyle='#acb0bd';g.font='22px system-ui';
+    g.fillText('iOS  /  appearance previews',1308,66);
+    g.fillStyle='#34353d';g.fillRect(52,101,1256,1);
+    g.textAlign='center';
+    for (const [i,mode] of S.modes.entries()) {
+      await progress('preview '+(i+1)+' of '+S.modes.length+' · '+mode);
+      const c=S.draw({...p,mode,mask:'iOS'},1024,assets);
+      const x=200+(i%4)*320,y=146+Math.floor(i/4)*364;
+      const file='previews/'+mode.replaceAll(' ','-')+'.png';
+      try {
+        if (!coverage(c).any) {
+          report.warnings.push('no visible artwork in '+mode+' preview');
+          g.fillStyle='#acb0bd';g.fillText('empty',x,y+135);
+        } else {
+          files[file]=await png(c);
+          report.previews.push(file);
+          g.drawImage(c,x-130,y,260,260);
+        }
+        g.fillStyle='#e0e1e7';g.fillText(mode,x,y+302);
+        if (!i) {
+          for (const [j,n] of [32,64,96].entries()) {
+            const cx=[1066,1140,1246][j];
+            g.drawImage(c,cx-n/2,680-n,n,n);
+            g.fillStyle='#acb0bd';g.fillText(n,cx,720);
+          }
+          g.fillText('default  /  px',1160,812);
+        }
+      } finally { c.width=0; }
+    }
+    files['previews/overview.png']=await png(sheet);
+    sheet.width=0;
+    files['report.json']=json(report);
+    return report;
   }
 
   // Imported fonts and images are already embedded by the studio. Render
@@ -144,5 +234,5 @@
     if (data.length>32*1024*1024-65536) throw Error('portable project exceeds 32 MB · reduce embedded artwork');
     return data;
   }
-  Object.assign(S,{catalog,portable,validate});
+  Object.assign(S,{catalog,release,portable,validate,sizes,sized,flatPNG,coverage});
 })();

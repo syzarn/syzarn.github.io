@@ -5,13 +5,14 @@
 <iframe title="icon studio" width="1100" height="700"></iframe>
 <script>
 const frame = document.querySelector('iframe');
+const testDB='icon-check-'+crypto.randomUUID();
 const log = text=>document.getElementById('results').textContent+='\n'+text;
 async function run() {
   const app=frame.contentWindow;
   const find=selector=>app.document.querySelector(selector);
   const tap=action=>find('.is [data-action="'+action+'"]').click();
   // Never read or replace the user's icon draft from this test.
-  Object.defineProperty(app,'indexedDB',{value:null});
+  Object.defineProperty(app,'indexedDB',{value:{open:(_,version)=>indexedDB.open(testDB,version)}});
   let count=0;
   function check(condition,label) {
     if (!condition) throw Error(label);
@@ -194,6 +195,10 @@ async function run() {
     const files=lib.unzipSync(out.data);
     check(files[required],format+' package');
     if (format==='web') check(!new TextDecoder().decode(files['favicon.svg']).includes('data:image'),'scalable favicon');
+    if (format==='apple') {
+      check(files['ios/1024.png'][25]===2 && files['watch/58.png'][25]===2,'opaque Apple PNGs encoded as RGB');
+      check(files['ios/58.png'] && files['watch/1024.png'] && !files['ios/48.png'] && !files['watch/40.png'],'Apple sizes per platform');
+    }
     if (format==='icon') {
       const reopened=await S.open([new File([out.data],out.name)]);
       await S.prepare(reopened,assets);
@@ -223,6 +228,24 @@ async function run() {
   }
   check(catalog[dir+'ios.png'][25]===2 && catalog[dir+'ios-tinted.png'][25]===0,'RGB and grayscale PNG types');
   check(S.validate(flat,assets,'xcode').errors.length>0,'transparent catalog rejected');
+  check(S.validate(flat,assets,'release').errors.length>0,'transparent release rejected');
+  check(S.validate(brand,assets,'png',0).errors.length>0,'reject zero pixels');
+  check(S.sizes('16, 64 128,64').join(',')==='16,64,128','deduplicate sizes');
+  for (const custom of ['','42.7','x','0 16','4096,4095,4094']) {
+    check(S.validate(brand,assets,'sizes',1024,custom).errors.length>0,'invalid batch '+custom);
+  }
+  const release=lib.unzipSync((await S.output({...brand,mode:'clear'},assets,'release',0)).data);
+  const report=JSON.parse(new TextDecoder().decode(release['report.json']));
+  check(report.assets.map(item=>item.channels).join()==='RGB,RGBA,gray' && report.assets.every(a=>a.width===1024 && a.height===1024),'iOS release channels and dimensions');
+  check(release[dir+'ios.png'] && !release[dir+'watch.png'] && !release[dir+'ios-clear.png'],'iOS-only asset catalog');
+  check(release['previews/overview.png'] && report.previews.length===S.modes.length && report.previews.every(key=>release[key]),'appearance sheet and previews');
+  check(!Object.keys(release).some(path=>path.endsWith('.studio.json') || path.endsWith('.woff2')),'no project or font sources in release');
+  const controller=new AbortController();
+  let cancelled=false;
+  try {
+    await S.output(brand,assets,'release',1024,'',t=>{if (t.includes('foreground')) controller.abort();},controller.signal);
+  } catch (err) {cancelled=err.name==='AbortError';}
+  check(cancelled,'stop in-progress export');
   const imported=await S.open([new File([(await S.output(brand,assets,'icon',1024)).data],'sample.zip')]);
   check(imported.layers[0].variants.dark.a===brand.layers[0].variants.dark.a,'native dark specialization');
   check(imported.layers.length===2 && imported.layers[1].y===brand.layers[1].y && imported.layers[1].size===810,'native glyph size and position');
@@ -316,11 +339,37 @@ async function run() {
   check(find('.is-phone').dataset.wall==='lagoon' && find('.is-art').hidden,'wallpaper preview');
   tap('home');
   check(!find('.is-art').hidden && !find('.is-guides').hidden,'return to canvas');
+  tap('export');
+  await wait(()=>find('.is-format'));
+  choose('.is-px input','0');
+  check(find('[data-action=download]').disabled,'invalid size disables download');
+  choose('.is-format','release');
+  check(!find('[data-action=download]').disabled && find('.is-proof').childElementCount===4,'ignore hidden size for release');
+  choose('.is-format','sizes');choose('.is-sizes input','-1,20');
+  check(find('[data-action=download]').disabled,'invalid custom sizes disabled');
+  tap('close');
+  tap('open');
+  await wait(()=>find('.is-versions').textContent);
+  choose('.is-version-add input','saved <sample>');
+  tap('version');
+  await wait(()=>find('.is-restore'));
+  check(find('.is-version span').textContent.startsWith('saved <sample>'),'version label escaped');
+  tap('close');tap('new');tap('blank');
+  tap('open');await wait(()=>find('.is-restore'));
+  find('.is-restore').click();
+  await wait(()=>!find('dialog').open);
+  check(find('.is-count').textContent==='6' && find('[data-project=name]').value==='signal','restore local version');
+  tap('undo');check(find('.is-count').textContent==='0','undo version restore');
+  tap('open');await wait(()=>find('.is-remove'));
+  find('.is-remove').click();find('.is-version button:last-child').click();
+  await wait(()=>!find('.is-version'));
+  check(find('.is-versions').textContent.includes('no versions'),'delete saved version');
+  tap('close');
   app.location.hash='tools/count';
   await wait(()=>!find('.is'));
   check(find('#tm-textarea').offsetHeight>0,'editor cleanup');
   log(count+' checks passed');
 }
-frame.onload=()=>run().then(()=>log('PASS'),e=>log('FAIL '+e.stack));
+frame.onload=()=>run().finally(()=>indexedDB.deleteDatabase(testDB)).then(()=>log('PASS'),e=>log('FAIL '+e.stack));
 frame.src='../gui/';
 </script>
