@@ -152,19 +152,19 @@
     const blend=l=>l.blend==='source-over'?'':` style="mix-blend-mode:${l.blend==='lighter'?'plus-lighter':l.blend}"`;
     function shape(l,grouped) {
       const id=counter++;
-      const transform=`translate(${l.x} ${l.y}) rotate(${l.rot}) scale(${l.size}) translate(-.5 -.5)`;
+      const transform=`translate(${l.x} ${l.y}) rotate(${l.rot}) scale(${l.size*l.sx/100} ${l.size*l.sy/100}) translate(-.5 -.5)`;
       let fill=l.a;
       if (['linear','radial'].includes(l.fill)) {
         const [u,v,w,h]=S.stops(l);
         const stops=S.gradientStops(l).map(s=>`<stop offset="${s.at}%" stop-color="${s.color}"/>`).join('');
         defs+=l.fill==='radial'?
-          `<radialGradient id="g${id}" gradientUnits="userSpaceOnUse" cx=".5" cy=".5" r=".68">${stops}</radialGradient>`:
+          `<radialGradient id="g${id}" gradientUnits="userSpaceOnUse" cx="${u}" cy="${v}" r="${Math.max(.001,Math.hypot(w-u,h-v))}">${stops}</radialGradient>`:
           `<linearGradient id="g${id}" gradientUnits="userSpaceOnUse" x1="${u}" y1="${v}" x2="${w}" y2="${h}">${stops}</linearGradient>`;
         fill='url(#g'+id+')';
       }
       let art;
       if (l.type==='image') {
-        const src=l.key?S.raster({...l,size:1024,x:512,y:512,rot:0,fill:'original'},Math.min(4096,Math.max(n,1024)),assets).toDataURL():p.assets[l.src];
+        const src=l.key?S.raster({...l,size:1024,sx:100,sy:100,x:512,y:512,rot:0,fill:'original'},Math.min(4096,Math.max(n,1024)),assets).toDataURL():p.assets[l.src];
         art=`<image width="1" height="1" href="${esc(src)}"/>`;
       } else if (l.type==='text') {
         const t=S.textStyle(S.surface(1).getContext('2d'),l);
@@ -194,11 +194,27 @@
       defs+=filter('combine'+id,fx);
       return `<g filter="url(#combine${id})">${base}</g>`;
     }
-    for (const {layer:l,members} of S.passes(p)) {
+    const definitions=new Map();
+    function artwork(pass) {
+      if (definitions.has(pass)) return definitions.get(pass);
+      const {layer:l,members}=pass;
       const id=counter;
-      const source=members?compound(members,l.operation,id):shape(l,false);
+      let source=members?compound(members,l.operation,id):shape(l,false);
+      if (pass.mask) {
+        const below=artwork(pass.mask);
+        defs+=filter('clip'+id,`<feImage xlink:href="#art${below}" x="0" y="0" width="1024" height="1024" result="matte"/>`+
+          alpha('matte',pass.mask.layer.opacity/100,'amount')+
+          clip('SourceGraphic','amount','masked',l.masking==='inverse mask'?'out':'in'));
+        source=`<g filter="url(#clip${id})">${source}</g>`;
+      }
+      defs+=`<g id="art${id}">${source}</g>`;
+      definitions.set(pass,id);
+      return id;
+    }
+    for (const pass of S.maskedPasses(p)) {
+      const l=pass.layer,id=artwork(pass);
+      const source=`<use xlink:href="#art${id}"/>`;
       const effects=l.glass || l.shadow;
-      if (effects) defs+=`<g id="art${id}">${source}</g>`;
       if (l.glass) {
         gloss=Math.max(gloss,l.shine*l.opacity/10000);
         if (body && (l.blur || l.bend)) {
@@ -207,7 +223,34 @@
         }
       }
       if (effects) defs+=material(id,l,direction);
-      const content=effects?`<g filter="url(#surface${id})"><use xlink:href="#art${id}"/></g>`:source;
+      let content=effects?`<g filter="url(#surface${id})">${source}</g>`:source;
+      if (l.stroke || l.glow || l.inner || l.noise) {
+        let fx='';
+        const order=[];
+        if (l.glow) {
+          fx+=blur('SourceAlpha',l.glow*.65,'halo')+flood(l.glowColor,1)+clip('paint','halo','glow');
+          order.push('glow');
+        }
+        if (l.stroke) {
+          fx+=`<feMorphology in="SourceAlpha" operator="dilate" radius="${l.stroke/2}" result="line"/>`+
+            flood(l.strokeColor,1)+clip('paint','line','stroke');
+          order.push('stroke');
+        }
+        order.push('SourceGraphic');
+        if (l.inner) {
+          const r=5+l.inner*.32;
+          fx+=blur('SourceAlpha',r,'soft')+shift('soft',-x*r,-y*r,'offset')+clip('SourceAlpha','offset','shade','out')+
+            flood('#090922',l.inner/100)+clip('paint','shade','inner');
+          order.push('inner');
+        }
+        if (l.noise) {
+          fx+='<feTurbulence baseFrequency=".75" seed="42" result="grain"/>'+alpha('grain',l.noise/200,'grainAlpha')+
+            clip('grainAlpha','SourceAlpha','noise');
+          order.push('noise');
+        }
+        defs+=filter('finish'+id,fx+merge(order));
+        content=`<g filter="url(#finish${id})">${content}</g>`;
+      }
       body+=`<g opacity="${l.opacity/100}"${blend(l)}><title>${esc(l.name)}</title>${content}</g>`;
     }
     const mode=appearance(p);

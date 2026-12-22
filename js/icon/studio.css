@@ -79,6 +79,24 @@
 .is-art > canvas {display:block;width:100%;height:100%;cursor:grab;filter:drop-shadow(0 14px 20px rgb(0 0 0 / .16));}
 .is-art > canvas:active {cursor:grabbing;}
 .is-guides {position:absolute;inset:0;pointer-events:none;}
+.is-ramp {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 1px 2px #000b);}
+.is-ramp line {stroke:white;stroke-width:4;stroke-dasharray:12 6;}
+.is-ramp circle {pointer-events:all;cursor:grab;stroke:white;stroke-width:5;}
+.is-ramp circle:active {cursor:grabbing;}
+.is-extra {margin:7px 0;color:var(--hint);}
+.is-extra summary {cursor:pointer;padding-block:4px;}
+.is-extra[open] summary {color:var(--accent);margin-bottom:5px;}
+.is-extra .is-range {margin-bottom:6px;}
+.is-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:12px;}
+.is-tools button {min-height:38px;}
+.is-compare {display:flex;width:min(630px,80vw);gap:16px;padding:12px 0 20px;justify-content:center;}
+.is-compare figure {flex:1;min-width:0;max-width:min(330px,52dvh);}
+.is-compare :is(canvas,img) {display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;touch-action:none;margin:0 auto 14px;}
+.is-compare canvas {cursor:move;}
+.is-presets {max-height:43dvh;overflow:auto;margin-top:14px;}
+.is-presets .is-version button:first-child {gap:12px;flex:1;justify-content:flex-start;text-align:left;white-space:normal;}
+.is-presets canvas {width:36px;height:36px;flex-shrink:0;}
+.is .is-body .is-note {overflow-wrap:anywhere;}
 .is-guides svg {width:100%;height:100%;fill:none;stroke:#fffb;stroke-width:1.6;filter:drop-shadow(0 0 1px #0009);}
 .is-guides .is-safe {stroke:#fff;stroke-width:3;stroke-dasharray:12 10;}
 .is-gradient {height:13px;border-radius:4px;margin:0 0 8px;border:1px solid var(--line);}
@@ -210,6 +228,7 @@
   .is-art i {width:19px;height:19px;}
 }
 @container (max-width:550px) {
+  .is .is-style button,.is .is-tools button {font-size:.70rem;padding-inline:3px;}
   .is-preview.is-examples {grid-template-columns:repeat(2,minmax(0,1fr));}
   .is-bar > input {flex:1 1 80px;}
   .is-bar button {padding-inline:6px;}

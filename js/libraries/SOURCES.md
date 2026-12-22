@@ -12,5 +12,12 @@ The simple and detailed datasets in ipa-data.js come from Pratna Directory’s i
 
 ## Local libraries
 
+Palette Studio loads two MIT-licensed resources by David Aerne from the supplied source archives. Both use the workbench's local script loader for offline previews.
+
+- [color-name-list](https://github.com/meodai/color-names) · [licence](color-names-LICENSE.txt). The 32,007 entries from `src/colornames.csv` are stored in `colornames.js` in source order. Each record contains six hex digits, the curated flag (`*` or space), and the original UTF-8 name.
+- [RampenSau 2.4.0](https://github.com/meodai/rampensau) · [licence](rampensau-LICENSE.txt). `rampensau.js` uses `dist/index.umd.js` with the browser global renamed to `Tool_rampensau`.
+
+Icon Studio converts paths using [svgpath 2.6.0](https://github.com/fontello/svgpath), bundled with esbuild as Tool_svgpath. See [svgpath-LICENSE.txt](svgpath-LICENSE.txt).
+
 Package versions and licenses are in [NOTICES.txt](NOTICES.txt), [MPL-1.1.txt](MPL-1.1.txt) and [DEVELOPER-NOTICES.txt](DEVELOPER-NOTICES.txt). Libraries are loaded on first use. The bundled Kobiguru fallback represents the existing font/Kobiguru.ttf for local file previews.
 

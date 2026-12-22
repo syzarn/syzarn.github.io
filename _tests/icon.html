@@ -158,6 +158,40 @@ async function run() {
   const snap=A.snap([10,30,50],[83,97],31,5);
   check(snap.guide===83 && snap.delta===33 && A.snap([0],[5],0,3).guide===undefined,'nearest edge and snap tolerance');
   const footprint=ctx=>[80,128,176].map(x=>Number(pixel(ctx,x,128)>128)).join('');
+  for (const [masking,expected] of [['clip below','110'],['alpha mask','010'],['inverse mask','001']]) {
+    const masked=S.normalize({...flat,layers:[S.layer('circle','base',{x:400,size:480}),
+      S.layer('circle','top',{x:624,size:480,masking})]});
+    check(footprint(S.draw(masked,256,assets).getContext('2d'))===expected,'canvas '+masking);
+    check(footprint(await svgPixels(masked))===expected,'SVG '+masking);
+  }
+  const styled=S.normalize({...flat,optical:90,environment:'softbox',caustics:70,layers:[
+    S.layer('circle','oval',{sx:140,sy:60,ramp:[0,0,1,1],stroke:15,glow:20,inner:40,noise:15})]});
+  const oval=styled.layers[0],bounds=A.bounds(oval,assets);
+  check(near(bounds.x[2]-bounds.x[0],728) && near(bounds.y[2]-bounds.y[0],312),'nonuniform layer scaling');
+  check(oval.ramp.join()==='0,0,1,1' && styled.environment==='softbox' && styled.caustics===70,'saved lighting and gradient handles');
+  const ovalSVG=await S.output(styled,assets,'svg',256);
+  check(ovalSVG.data.includes('feMorphology') && ovalSVG.data.includes('feTurbulence') && !ovalSVG.data.includes('data:image'),'editable SVG effects');
+  check(pixel(await svgPixels(styled),128,128)>128,'SVG effects decode');
+  const scene=S.example('eclipse');
+  const rgba=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  const render=p=>rgba(S.draw(p,192,assets)),classic=render(scene);
+  for (const environment of S.environments.slice(1)) check(changes(classic,render({...scene,environment})),'environment '+environment);
+  check(changes(classic,render({...scene,caustics:100})),'transmitted light');
+  for (const effect of ['inner','noise','glow','stroke']) {
+    const fx=structuredClone(scene);
+    fx.layers.at(-1)[effect]=70;
+    check(changes(classic,render(fx)),'canvas '+effect);
+  }
+  const sourceIcon=S.draw(scene,256,assets);
+  check(changes(rgba(S.scaled(sourceIcon,32)),rgba(S.scaled(sourceIcon,32,90))),'optical sharpening');
+  check(!changes(rgba(S.scaled(sourceIcon,128)),rgba(S.scaled(sourceIcon,128,90))),'preserve larger artwork');
+  const sourceFile=new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(10 5)" fill="red"><path d="M10 50q20 -70 50 0T75 40Z"/><circle cx="30" cy="60" r="15"/></g></svg>'],'logo.svg',{type:'image/svg+xml'});
+  const editable=await S.importPaths(sourceFile);
+  check(editable.length===2 && editable.every(l=>l.type==='path' && l.a==='#ff0000'),'individual SVG shapes');
+  check(editable[1].x===432 && editable[1].y===632 && editable[1].contours[0].length===4,'SVG transform and arc conversion');
+  const beforeBatch=JSON.stringify(scene);
+  const batch=lib.unzipSync(await S.batch([sourceFile,sourceFile],scene,2,assets,()=>{}));
+  check(batch['01-logo.png'] && batch['02-logo.png'] && JSON.stringify(scene)===beforeBatch,'batch outputs and unchanged project');
   for (const [operation,expected] of Object.entries({union:'111',subtract:'100',intersect:'010',exclude:'101'})) {
     const grouped=S.project();
     grouped.layers=[400,624].map(x=>S.layer('circle','disc',{x,size:480,group:'pair',combined:true,operation}));
@@ -339,6 +373,23 @@ async function run() {
   check(find('.is-phone').dataset.wall==='lagoon' && find('.is-art').hidden,'wallpaper preview');
   tap('home');
   check(!find('.is-art').hidden && !find('.is-guides').hidden,'return to canvas');
+  tap('gradient');
+  check(!find('.is-ramp').hasAttribute('hidden'),'gradient handles');
+  tap('gradient');
+  tap('library');
+  choose('.is-kind','gradient');
+  choose('.is-version-add input','ocean');
+  tap('save-preset');
+  await wait(()=>find('.is-presets canvas'));
+  check(find('.is-presets span').textContent.includes('ocean'),'stored gradient');
+  find('.is-presets button').click();
+  check(!find('dialog').open,'apply saved gradient');
+  tap('undo');
+  tap('more');
+  find('.is-tools [data-action=compare]').click();
+  await wait(()=>find('.is-compare canvas'));
+  check(find('.is-compare canvas').width===512,'comparison canvas');
+  tap('close');
   tap('export');
   await wait(()=>find('.is-format'));
   choose('.is-px input','0');
@@ -353,6 +404,8 @@ async function run() {
   choose('.is-version-add input','saved <sample>');
   tap('version');
   await wait(()=>find('.is-restore'));
+  await wait(()=>find('.is-version img')?.complete);
+  check(find('.is-version img').naturalWidth===100,'saved project thumbnail');
   check(find('.is-version span').textContent.startsWith('saved <sample>'),'version label escaped');
   tap('close');tap('new');tap('blank');
   tap('open');await wait(()=>find('.is-restore'));

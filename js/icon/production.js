@@ -6,6 +6,8 @@
   const png=async canvas=>new Uint8Array(await (await S.toBlob(canvas)).arrayBuffer());
   const visible=(p,mode)=>p.layers.map(l=>S.resolve(l,mode)).filter(l=>!l.hidden && l.opacity);
   const sized=format=>['png','svg','webp'].includes(format);
+  const bakeEffects=p=>p.environment!=='classic' || p.caustics || p.layers.some(l=>!l.hidden &&
+    (l.masking!=='none' || l.ramp || l.sx!==100 || l.sy!==100 || l.stroke || l.glow || l.inner || l.noise));
   function sizes(custom='') {
     const values=custom.trim().split(/[,\s]+/);
     const list=[...new Set(values.map(Number))];
@@ -27,6 +29,11 @@
   function validate(p,assets,format,resolution=1024,custom) {
     const catalog=format==='xcode' || format==='release', mode=catalog || format==='icon'?'default':p.mode;
     const layers=visible(p,mode), errors=[], warnings=[];
+    if (format==='offline') return {errors,warnings};
+    if (format==='icon' && bakeEffects(p)) warnings.push('advanced effects · the default appearance becomes one PNG layer. save JSON to retain editing');
+    if (format==='svg' && (p.environment!=='classic' || p.caustics)) warnings.push('SVG uses standard reflections · choose PNG to keep scene lighting');
+    if (format==='webm' && !window.MediaRecorder?.isTypeSupported('video/webm')) errors.push('WebM recording unavailable in this browser');
+    if (layers[0]?.masking && layers[0].masking!=='none') warnings.push('bottom layer has no visible mask underneath');
     if (sized(format) && (!Number.isInteger(resolution) || resolution<1 || resolution>4096)) errors.push('choose a size from 1 to 4096 px');
     if (!sized(format)) resolution=({ico:256,android:512,social:1080,masters:4096})[format] || 1024;
     if (format==='sizes') {
@@ -145,7 +152,7 @@
       const mac=draw('default','macOS');
       for (const pt of [16,32,128,256,512]) for (const scale of [1,2]) {
         const size=pt+'x'+pt;
-        const scaled=S.scaled(mac,pt*scale);
+        const scaled=S.scaled(mac,pt*scale,p.optical);
         add('mac-'+pt+'@'+scale+'x.png',await png(scaled),{idiom:'mac',size,scale:scale+'x'});
         if (scaled!==mac) scaled.width=0;
       }
@@ -222,7 +229,7 @@
       if (l.type!=='text' || l.font.startsWith('asset')) continue;
       await S.fonts.load(l);
       await document.fonts.load(l.weight+' 512px "'+l.font+'"',l.text);
-      const art=S.raster({...l,rot:0,x:512,y:512,size:1024,fill:'solid',a:'#ffffff'},2048,assets);
+      const art=S.raster({...l,rot:0,sx:100,sy:100,x:512,y:512,size:1024,fill:'solid',a:'#ffffff'},2048,assets);
       l.src=S.id();
       copy.assets[l.src]=art.toDataURL();
       art.width=0;
@@ -234,5 +241,5 @@
     if (data.length>32*1024*1024-65536) throw Error('portable project exceeds 32 MB · reduce embedded artwork');
     return data;
   }
-  Object.assign(S,{catalog,release,portable,validate,sizes,sized,flatPNG,coverage});
+  Object.assign(S,{catalog,release,portable,validate,sizes,sized,flatPNG,coverage,bakeEffects});
 })();

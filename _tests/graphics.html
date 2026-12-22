@@ -1,0 +1,201 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Graphics editors and exports</title>
+<pre id="results">loading graphics…</pre>
+<iframe width="1160" height="760" title="terminal under test"></iframe>
+<script>
+const frame=document.querySelector('iframe');
+const results=document.querySelector('#results');
+async function check() {
+  const app=frame.contentWindow, doc=app.document;
+  const find=selector=>doc.querySelector('.gs '+selector);
+  const click=key=>find('[data-do="'+key+'"]').click();
+  const wait=ms=>new Promise(done=>setTimeout(done,ms));
+  let count=0;
+  function ok(value,label) {
+    if(!value) throw Error(label);
+    count++;
+  }
+  async function until(test,label) {
+    for(let i=0;i<350;i++) {
+      if(test()) return;
+      await wait(30);
+    }
+    throw Error(label+' · '+find('.gs-status')?.textContent);
+  }
+  async function opened(id) {
+    await until(()=>doc.querySelector('.gs[data-studio="'+id+'"] .gs-status:not(:empty)'),id);
+    ok(app.textManipWorkbench.activeToolId===id,id+' selected');
+  }
+  function set(path,value) {
+    const el=find('[data-field="'+path+'"]');
+    el.value=value;
+    el.dispatchEvent(new app.Event('input',{bubbles:true}));
+  }
+  let saved;
+  app.TextEngine.workbenchViews.download=(bytes,name)=>{saved={bytes,name};};
+  async function download(format) {
+    saved=null;
+    find('.gs-format').value=format;
+    click('save');
+    await until(()=>saved,'export '+format);
+    return saved.bytes;
+  }
+  app.executePipeline('dither');
+  await opened('dither');
+  const G=app.GraphicsStudio;
+  const image=G.canvas(90,60), ctx=image.getContext('2d');
+  ctx.fillStyle='#0044ff';ctx.fillRect(0,0,45,60);
+  ctx.fillStyle='#ff0044';ctx.fillRect(45,0,45,60);
+  const blob=await new Promise(resolve=>image.toBlob(resolve));
+  function upload() {
+    const transfer=new app.DataTransfer();
+    transfer.items.add(new app.File([blob],'test.png',{type:'image/png'}));
+    const file=find('[type=file]');
+    file.files=transfer.files;
+    file.dispatchEvent(new app.Event('change'));
+  }
+  upload();
+  await until(()=>find('.gs-status').textContent.startsWith('test.png'),'load image');
+  for(const method of ['Atkinson','Bayer','halftone','threshold','Floyd–Steinberg']) {
+    set('o.method',method);
+    const bmp=await createImageBitmap(await download('PNG'));
+    ok(bmp.width===480&&bmp.height===320,method);
+    bmp.close();
+  }
+  ok(!app.Tool_colornames&&!app.Tool_rampensau,'palette libraries load on demand');
+  click('extract');await opened('palette');
+  const colors=[...doc.querySelectorAll('.gs-color input[type=color]')].map(input=>input.value);
+  ok(colors.length===2&&colors.includes('#0044ff')&&colors.includes('#ff0044'),'unique source swatches');
+  click('lock-0');click('roll');
+  ok(find('[data-field="s.colors.0"]').value===colors[0],'locked seed');
+  const palette=G.palette;
+  ok(app.Tool_colornames.length===32007&&app.Tool_colornames.filter(v=>v[6]==='*').length===5000,'colour sources');
+  ok(palette.label('#ff0000')==='Red'&&palette.label('#fe0000').startsWith('≈ '),'exact and approximate');
+  ok(palette.search('abi blue',colors[0],false)[0].name==='Âbi Blue','accent-insensitive names');
+  ok(palette.search('#0000ff',colors[0],false)[0].name==='Blue','hex neighbours');
+  ok(palette.search('blue',colors[0],true).every(hit=>hit.featured),'curated filter');
+  click('tab-names');
+  ok(find('.gs-names button').disabled,'locked match');
+  click('target-1');set('o.query','blue');click('next');click('prev');click('pick-#0000ff');
+  ok(find('[data-field="s.colors.1"]').value==='#0000ff','replace chosen swatch');
+  click('theme');
+  ok(find('[data-field="s.colors.0"]').value===colors[0],'theme kept locked colour');
+  click('lock-0');click('theme');
+  const accent=app.getComputedStyle(doc.body).getPropertyValue('--accent-color').trim().toLowerCase();
+  ok(find('[data-field="s.colors.0"]').value===accent,'active theme sampled');
+  click('reset');click('tab-ramps');click('lock-1');
+  const preview=[...doc.querySelectorAll('.gs-ramp button')].map(el=>el.textContent);
+  ok(preview[1]==='#e35c30'&&preview[2]==='#4940d9','locked ramp preview');
+  const exportData=JSON.parse(await download('JSON'));
+  for(const curve of Object.keys(palette.curves)) {
+    for(const seed of ['#000000','#ffffff','#fe8119','#7611cd','#808080']) {
+      const steps=palette.scale(seed,{...exportData.ramp,curve});
+      ok(steps.length===11&&steps.every(c=>/^#[a-f0-9]{6}$/.test(c)),'valid steps '+curve);
+      ok(steps[seed==='#000000'?10:seed==='#ffffff'?0:5]===seed,'original colour '+curve);
+      ok(steps.every((v,i)=>!i||G.hsl(v)[2]<=G.hsl(steps[i-1])[2]+.002),'ordered '+curve);
+    }
+  }
+  ok(exportData.scales[0].steps[500]===exportData.colors[0]&&exportData.scales[0].matchedHex===palette.match('#4940d9').color,'named JSON scales');
+  ok((await download('CSS')).includes('--swatch-1-500: #4940d9;'),'CSS scale');
+  set('o.ramp.curve','Lamé');set('o.ramp.drift',38);
+  const adjusted=JSON.parse(await download('JSON'));
+  ok(adjusted.scales[0].steps[100]!==exportData.scales[0].steps[100],'live curve settings');
+  const ready=[...doc.querySelectorAll('.gs-ramp button')].map(el=>el.textContent);
+  click('applyRamp');
+  ok(ready.every((v,i)=>find('[data-field="s.colors.'+i+'"]').value===v),'applied colours match preview');
+  const {describe,parse,schemes}=G.details;
+  const red='#4b0101', d=describe(red);
+  const fixed=values=>values.map(v=>v.toFixed(4)).join(' ');
+  ok(d.safe==='#330000'&&d.dominant==='red'&&d.bases[2][0]==='01001011'&&d.bases[8][0]==='113','base table and web-safe');
+  ok(fixed(d.xyz)==='2.9180 1.5198 0.1683'&&fixed(d.yxy)==='1.5198 0.6335 0.3300','XYZ / Yxy');
+  ok(fixed(d.hunter)==='12.3280 20.6763 7.8202'&&fixed(d.lab)==='12.7334 32.7109 19.5468','Hunter and CIE Lab');
+  ok(d.share[0].toFixed(2)==='97.40'&&d.cmyk[3].toFixed(2)==='0.71','channel percentages');
+  const black=describe('#000000');
+  ok(black.hunter.every(v=>v===0)&&black.yxy[1]===null&&black.cmyk[3]===1,'black chromaticity');
+  for(const value of ['4B0101','rgb(75,1,1)','hsl(0 97.37% 14.90%)','hsv(0 98.67% 29.41%)','Dried Blood']) {
+    ok(parse(value)===red,'colour input '+value);
+  }
+  ok(!parse('hsl(° 80% 50%)')&&!parse('rgb(300,255,80)')&&!parse('#zzzzzz'),'reject invalid fields');
+  const harmony=schemes(red);
+  ok(harmony.triadic.join()==='#4b0101,#014b01,#01014b'&&harmony.complementary[1]==='#014b4b','exact hue shifts');
+  ok(harmony.monochromatic[6]==='#960202'&&harmony.analogous[2]==='#4b0126','monochromatic and analogous');
+  ok(harmony.shades[10]==='#000000'&&harmony.tints[10]==='#ffffff'&&harmony.shades[1]==='#430000','RGB mixes');
+  const detail=key=>find('[data-detail="'+key+'"]').click();
+  click('tab-details');find('[data-lookup]').value=red;detail('lookup');
+  ok(find('.gd-spaces').children.length===8&&find('.gd-swatch').textContent.includes('4B0101'),'colour detail view');
+  ok(find('[data-field="s.colors.0"]').value===ready[0],'non-destructive lookup');
+  detail('json');ok(JSON.parse(saved.bytes).schemes.complementary[1]==='#014b4b','detail report');
+  detail('view:schemes');ok(find('.gd-content').textContent.includes('Sovereign Darks'),'reference palettes');
+  detail('show:#014b4b');detail('back');ok(find('[data-lookup]').value===red,'colour history');
+  detail('view:preview & CSS');
+  ok(doc.querySelectorAll('.gd-example').length===6&&doc.querySelectorAll('.gd-previews section').length===3,'CSS examples');
+  const sample=find('[data-sample]');sample.value='<img src=x>';sample.dispatchEvent(new app.Event('input',{bubbles:true}));
+  ok(!find('.gd img')&&find('.gd-example').textContent.includes('<img src=x>'),'safe preview text');
+  detail('view:picker');ok(doc.querySelectorAll('.gd-safe button').length===216&&find('.gd-image canvas'),'picker');
+  detail('view:collection');ok(find('textarea')&&find('[data-detail="saveSet"]'),'collection controls');
+  click('tab-site UI');
+  click('reset');set('s.colors.0','#fe8119');set('s.mode','dark');
+  const tokens=JSON.parse(await download('JSON'));
+  ok(tokens.colors[0]==='#fe8119'&&tokens.light.background!==tokens.dark.background,'JSON');
+  for(const seed of ['#000000','#ffffff','#fe8119','#7611cd','#808080']) {
+    for(const dark of [false,true]) {
+      const t=G.theme([seed,seed],dark);
+      for(const role of ['primary','muted','accent','link','text','error','success','warning']) {
+        ok(Math.min(G.ratio(t[role],t.background),G.ratio(t[role],t.surface))>=4.5,seed+' '+role);
+      }
+      ok(G.ratio(t['on-primary'],t.primary)>=4.5,'button contrast');
+    }
+  }
+  click('brand');await opened('brand');
+  ok(find('[data-field="s.colors.0"]').value==='#fe8119','shared palette');
+  set('b.name','বাংলা <b>test</b>');upload();
+  await until(()=>find('[data-do="monogram"]'),'upload logo');
+  click('tab-site UI');
+  const html=await download('HTML');
+  ok(html.includes('বাংলা &lt;b&gt;test&lt;/b&gt;')&&!html.includes('<b>test</b>'),'safe Unicode HTML');
+  ok((await download('CSS')).includes('--accent-color: '+tokens.dark.primary),'site theme');
+  const zip=await app.TextEngine.toolbox.load('zip');
+  const files=zip.unzipSync(await download('kit ZIP'));
+  ok(['logo.png','identity.png','brand-guide.pdf','index.html','tokens.json','theme.css'].every(f=>files[f]?.length),'kit');
+  const {PDFDocument}=await app.TextEngine.toolbox.load('pdf');
+  const guide=await PDFDocument.load(files['brand-guide.pdf']);
+  ok(guide.getPageCount()===3&&guide.getTitle().includes('বাংলা'),'guide PDF');
+  click('palette');await opened('palette');click('gradient');await opened('gradient');
+  for(const type of ['radial','linear','mesh','conic']) {
+    set('l.type',type);
+    const css=await download('CSS');
+    ok(css.includes('#fe8119')&&app.CSS.supports('background-image',css.slice(18,-1)),type+' CSS');
+  }
+  click('addLayer');click('back');click('front');click('stop');
+  ok((await download('CSS')).includes('radial-gradient('),'new layer');
+  click('deleteLayer');
+  ok(!find('[data-do="layer-1"]'),'layer removal');
+  app.executePipeline('asciiart --ui');
+  await opened('asciiart');
+  ok(find('.gs-status').textContent.startsWith('test.png'),'image reuse');
+  for(const mode of ['ASCII','blocks','Braille']) {
+    set('o.mode',mode);const text=await download('TXT');
+    ok(text.split('\n').every(line=>line.length===106),mode+' columns');
+    if(mode==='Braille') ok(/^[\u2800-\u28ff\n]+$/.test(text),'Braille code points');
+    ok((await download('ANSI')).includes('\x1b[38;2;'),mode+' colour');
+  }
+  const dot=G.canvas(2,4), pen=dot.getContext('2d');
+  pen.fillStyle='white';pen.fillRect(1,3,1,1);
+  ok(G.ascii(dot,{mode:'Braille',columns:1,aspect:50,threshold:100,ink:'#ffffff',paper:'#000000'}).text==='\u2880','Braille dot 8');
+  const tall=G.canvas(20,200);
+  const narrow=G.dither(tall,{width:1000,brightness:0,contrast:100,method:'threshold',strength:100},['#000000','#ffffff']);
+  ok(narrow.width===205&&narrow.height===2048,'portrait dither');
+  const art=G.ascii(tall,{mode:'blocks',columns:200,aspect:50,ink:'#ffffff',paper:'#000000'});
+  ok(art.cols===64&&art.rows===320,'portrait text');
+  for(const id of ['palette','brand','gradient','asciiart','dither']) {
+    app.executePipeline(id);
+    await opened(id);
+  }
+  app.textManipWorkbench.selectTool('count');
+  ok(!doc.querySelector('.gs,.tm-tool-graphics'),'cleanup');
+  results.textContent+='\n'+count+' checks passed\nPASS';
+}
+frame.onload=()=>check().catch(error=>results.textContent+='\nFAIL '+error.stack);
+frame.src='../index.html';
+</script>

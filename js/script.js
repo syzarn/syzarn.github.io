@@ -4071,7 +4071,8 @@ Volume  : ${vol}%`;
           return `<span class="c-accent">opened text manipulation workbench.</span>`;
         }
 
-        if (Object.hasOwn(window.TextEngine.toolbox.tools, target) || target === 'unicode' || target === 'icon') {
+        if (Object.hasOwn(window.TextEngine.toolbox.tools, target) || target === 'unicode' || target === 'icon' ||
+            window.TextEngine.graphics.some(t => t.id === target)) {
           textManipWorkbench.open(target);
           return 'Opened ' + target + ' in the workbench.';
         }
@@ -4682,6 +4683,16 @@ __(@)(@)--------------------------------------(@)(@)__`;
     }
   };
   const toolbox = window.TextEngine.toolbox;
+  for (const {id, name, desc, cli} of window.TextEngine.graphics) {
+    commands[id] = {
+      desc, usage: cli,
+      exec(args) {
+        if (args.length && (args.length !== 1 || args[0] !== '--ui')) return 'usage: ' + cli;
+        textManipWorkbench.open(id);
+        return 'opened ' + name + '.';
+      }
+    };
+  }
   for (const tool of Object.values(toolbox.tools)) {
     commands[tool.id] = {
       desc: tool.desc,

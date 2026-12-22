@@ -11,7 +11,7 @@
   const id = () => 'asset'+crypto.getRandomValues(new Uint32Array(2)).join('');
   const ranges = {
     size:[8,4096], x:[-2048,3072], y:[-2048,3072], rot:[-360,360], angle:[0,360],
-    edge:[1,80], radius:[0,50], weight:[1,1000]
+    edge:[1,80], radius:[0,50], weight:[1,1000], sx:[10,300],sy:[10,300]
   };
   function choice(v,list) { return list.includes(v) ? v : list[0]; }
   function color(v) { return /^#[\da-f]{6}$/i.test(v) ? v : '#ffffff'; }
@@ -26,11 +26,17 @@
     p.tint = color(raw.tint);
     p.mode = choice(raw.mode,S.modes);
     p.mask = choice(raw.mask,S.masks);
+    p.environment=choice(raw.environment,S.environments);
+    p.caustics=clamp(raw.caustics);
+    p.optical=clamp(raw.optical);
     for (const key of S.modes) if (raw.tones?.[key]) p.tones[key] = color(raw.tones[key]);
     for (const input of raw.layers) {
       const l = S.layer(choice(input.type,[...S.shapes,...Object.keys(S.marks),'image','text','path']),str(input.name));
       if (l.type==='path') l.contours=S.curves.validate(input.contours);
       function readValue(key,value) {
+        if (key==='masking') return choice(value,S.masksBelow);
+        if (key==='ramp') return Array.isArray(value) && value.length===4 && value.every(Number.isFinite)?
+          value.map(v=>clamp(v,-2,3)):null;
         if (key==='highlight') return choice(value,['auto','inner','outer']);
         if (key==='colors') return Array.isArray(value) ? value.slice(0,6).map(stop=>({
           at:Math.round(clamp(stop?.at,1,99)),color:color(stop?.color)
@@ -40,7 +46,7 @@
         if (typeof l[key]==='number') return clamp(value,...(ranges[key]||[]));
         return color(value);
       }
-      for (const key of [...S.properties,'size','x','y','rot','radius','weight','key','keyColor']) {
+      for (const key of [...S.properties,'size','sx','sy','masking','x','y','rot','radius','weight','key','keyColor']) {
         if (key in input) l[key]=readValue(key,input[key]);
       }
       for (const mode of S.modes.slice(1)) {
@@ -138,22 +144,23 @@
       reject(Error(format+' encoding unavailable')), 'image/'+format,.96));
   }
   async function bytes(c) { return new Uint8Array(await (await toBlob(c)).arrayBuffer()); }
-  function scaled(c,n) {
+  function scaled(c,n,optical=0) {
     if (c.width === n) return c;
     const target = S.surface(n), g = target.getContext('2d');
     g.imageSmoothingQuality = 'high';
     g.drawImage(c,0,0,n,n);
+    if (optical && n<=96) S.sharpen(target,optical);
     return target;
   }
   // PNG-backed Windows directory entries use little endian, ICNS chunks big endian.
-  async function ico(c) {
+  async function ico(c,optical) {
     const header = new Uint8Array(6+16*zoom.length), view = new DataView(header.buffer);
     view.setUint16(2,1,true);
     view.setUint16(4,zoom.length,true);
     const parts = [header];
     let offset = header.length;
     for (const [i,n] of zoom.entries()) {
-      const png = await bytes(scaled(c,n)), j = 6+16*i;
+      const png = await bytes(scaled(c,n,optical)), j = 6+16*i;
       header[j] = header[j+1] = n%256;
       view.setUint16(j+4,1,true);
       view.setUint16(j+6,32,true);
@@ -164,7 +171,7 @@
     }
     return new Uint8Array(await new Blob(parts).arrayBuffer());
   }
-  async function icns(c) {
+  async function icns(c,optical) {
     function chunk(tag,length) {
       const head = new Uint8Array(8);
       head.set(utf8(tag));
@@ -174,7 +181,7 @@
     const parts = [];
     let total = 0;
     for (const [tag,n] of Object.entries({icp4:16,icp5:32,icp6:64,ic07:128,ic08:256,ic09:512,ic10:1024})) {
-      const png = await bytes(scaled(c,n));
+      const png = await bytes(scaled(c,n,optical));
       parts.push(chunk(tag,png.length),png);
       total += 8+png.length;
     }
@@ -308,6 +315,14 @@
     const groups=[], dir=name+'.icon/', data={groups,'supported-platforms':{circles:['watchOS'],squares:'shared'}};
     let previous;
     const layers=p.layers.filter(l=>!l.hidden);
+    if (S.bakeEffects(p)) {
+      const art=S.draw({...p,mask:'square',mode:'default'},1024,assets);
+      files[dir+'Assets/artwork.png']=await bytes(art);
+      art.width=0;
+      groups.push({layers:[{name:'artwork','image-name':'artwork.png','is-glass':false,opacity:1}]});
+      files[dir+'icon.json']=utf8(JSON.stringify(data,null,2));
+      return;
+    }
     for (const [i,l] of layers.entries()) {
       const driver=S.materialLayer(p,l);
       if (l.combined && driver.operation!=='union') {
@@ -362,26 +377,28 @@
       signal?.throwIfAborted();
     };
     await step('checking artwork');
-    await S.fonts.ready(p);
+    if (format!=='offline') await S.fonts.ready(p);
     const name = p.name.replace(/[^\p{L}\p{N}_-]+/gu,'-') || 'icon';
     const liveFonts=new Set();
     const svg=async size=>S.vectorSVG(p,size,assets,await S.outlines(p),liveFonts);
     const result = (data,ext,type) => ({data,name:name+'.'+ext,type,
       ...(liveFonts.size?{notice:'SVG uses live text · '+[...liveFonts].join(', ')}:{})});
+    if (format==='offline') return result(await S.offline(step),'offline.zip','application/zip');
     const check=S.validate(p,assets,format,n,custom);
     if (check.errors.length) throw Error(check.errors[0]);
     await step('rendering artwork');
+    if (format==='webm') return result(await S.movie(p,assets,progress,signal),'webm','video/webm');
     if (format==='portable') return result(await S.portable(p,assets),'portable.studio.json','application/json');
     if (format==='svg') return result(await svg(n),'svg','image/svg+xml');
     const single = ['png','webp','ico','icns'].includes(format);
     const draw = (mask=p.mask,res=1024,layers=p.layers) => S.draw({...p,mask,layers},res,assets);
     if (single) {
       const target = format==='icns'?1024:format==='ico'?256:n;
-      const master=draw(p.mask,Math.max(512,target)), c=scaled(master,target);
+      const master=draw(p.mask,Math.max(512,target)), c=scaled(master,target,p.optical);
       if (c!==master) master.width=0;
       try {
-        if (format==='ico') return result(await ico(c),'ico','image/x-icon');
-        if (format==='icns') return result(await icns(c),'icns','image/icns');
+        if (format==='ico') return result(await ico(c,p.optical),'ico','image/x-icon');
+        if (format==='icns') return result(await icns(c,p.optical),'icns','image/icns');
         return result(await toBlob(c,format),format,'image/'+format);
       } finally { c.width=0; }
     }
@@ -397,7 +414,7 @@
       try {
         for (const dim of sizes) {
           await step('rendering '+dim+' px');
-          const target=scaled(c,dim);
+          const target=scaled(c,dim,p.optical);
           try {
             const data=rgb?S.flatPNG(target,lib):await bytes(target);
             for (const path of [filename(dim)].flat()) files[path]=data;
@@ -409,7 +426,7 @@
     if (format==='icon') await appleExport(p,assets,name,files);
     if (format==='web') {
       const c = draw();
-      files['favicon.ico'] = await ico(c);
+      files['favicon.ico'] = await ico(c,p.optical);
       await set(c,[16,32,96,180],v=>v===180?'apple-touch-icon.png':'favicon-'+v+'x'+v+'.png');
       files['favicon.svg'] = utf8(await svg(1024));
       const sizes=[192,512];
@@ -427,7 +444,7 @@
       await set(c,[...new Set([...ios,...watch])],paths,S.coverage(c).opaque);
       await step('rendering macOS');
       const mac=draw('macOS');
-      try {files[name+'.icns'] = await icns(mac);}
+      try {files[name+'.icns'] = await icns(mac,p.optical);}
       finally {mac.width=0;}
     }
     if (format==='android') {

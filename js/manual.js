@@ -186,6 +186,26 @@
     'drop SVG or bitmap artwork on the canvas, or add text and shapes. drag a layer to position it. use the inspector to change its fill and glass, then compare masks and appearances. shift-click layers to group them. use Ctrl+Z to undo. save a JSON project to keep layers and assets. export writes a finished image or a ZIP. Apple .icon interchange is experimental and can lose effects.',
     ['icon', 'opens the editor and restores the local draft when available.'],
     ['tm ui icon', 'opens the same studio from the workbench.'], 'color metadata filetype');
+  guide('dither', 'convert an image to pixel art with ordered dots, error diffusion or retro colours.',
+    'open or drop an image, choose the output width and compare result with original. try Bayer for a regular grid or Floyd–Steinberg for smoother shading. adjust brightness before increasing contrast to preserve fine detail. export saves the result at the pixel dimensions in the status bar.',
+    ['dither', 'opens the editor with a sample sunset or the current image.'],
+    ['tm ui dither', 'opens the same workspace from the tools menu.'], 'asciiart palette gradient');
+  guide('asciiart', 'turn an image into ASCII, Braille or block art with optional ANSI colour.',
+    'drop an image and choose the character set. start at your terminal width in columns, then adjust aspect until circles look round. read the result in a fixed-width font with wrapping disabled. the text tab and copy text preserve leading spaces and omit colour codes.',
+    ['asciiart', 'opens the image and character preview.'],
+    ['asciiart --ui', 'returns to the same source and settings within this page.'], 'dither palette inspect');
+  guide('palette', 'inspect colour values, sample pixels, build ramps and preview light and dark site UI colours.',
+    'extract an image or edit a swatch by picker or six-digit hex. move your main colour to the first position, choose a rule and generate. lock favourite colours before trying variations. the website preview adapts the raw colours for readable text, links and buttons. open brand kit to see the same colours on your logo and typography.',
+    ['palette', 'opens the site UI preview and colour editor.'],
+    ['tm ui palette', 'returns to the shared swatches in the workbench.'], 'brand gradient dither color');
+  guide('gradient', 'build layered linear, radial, conic and mesh backgrounds with optional grain.',
+    'edit a stop or import the shared palette into the selected layer. add another layer and reduce its opacity to let the lower colours show through. select CSS to inspect the background declaration. copy it into a rule for your element or export a PNG at the chosen size.',
+    ['gradient', 'opens the layered gradient editor.'],
+    ['gradient --ui', 'reopens your current canvas during this page session.'], 'palette brand dither');
+  guide('brand', 'assemble a brand kit with a logo, typography, colour tokens and website UI examples.',
+    'enter a name and tagline, then upload a logo or choose a monogram. edit the shared palette and compare the identity board with the site UI in each appearance. use the tokens tab for CSS. the kit is built locally. download it before refreshing the page.',
+    ['brand', 'opens the identity board with the shared palette.'],
+    ['tm ui brand', 'opens the same brand editor from the workbench.'], 'palette icon gradient color');
   guide('invoice', 'prepare an invoice or receipt in the document workbench.',
     'choose a template before the optional document number. fill in the parties and item rows, then check quantities, totals and page breaks in the preview. use the export control for a PDF. receipt opens the same editor in receipt mode.',
     ['invoice modern 1042', 'opens the modern layout with document number 1042.'],
@@ -558,15 +578,54 @@
 
   // The older terminal parsers accept short flags independently of workbench fields.
   const flags = {
+    dither: [
+      ['method','Floyd–Steinberg and Atkinson pass brightness error to nearby pixels. Bayer uses a repeating matrix. halftone uses a dot grid with adjustable cell size. threshold maps tones directly.'],
+      ['palette','choose a preset, set two custom colours or select studio to use the shared palette in brightness order. invert reverses the tone mapping.'],
+      ['source','use sunset restores the demo. extract palette sends the source colours to palette studio. tall images scale down to fit 2048 rows. image data stays in this page.']
+    ],
+    asciiart: [
+      ['ramp','order characters from dark to bright. include a leading space for empty areas. invert swaps the order.'],
+      ['Braille · blocks','each Braille cell tests eight samples against the threshold. blocks use five density levels.'],
+      ['TXT · ANSI · PNG','TXT stores Unicode text. ANSI adds 24-bit foreground and background escape sequences. PNG freezes the rendered appearance for sharing.']
+    ],
+    palette: [
+      ['details · values','inspect a swatch or enter hex, a name, RGB, HSL or HSV. use a percentage sign for saturation and lightness or brightness, as in hsv(0 98.67% 29.41%). inspect without changing the palette. use in swatch updates the selected unlocked colour. JSON here saves one colour report. the toolbar exports the full palette.'],
+      ['details · schemes','explore ten-percent shades and tints, harmonies, nearby colours in OKLab and palettes featuring your colour. choose a colour to inspect it or use palette to apply an entire scheme.'],
+      ['details · preview & CSS','compare text on black, white and a custom background. edit the sample and copy declarations or HTML for text, backgrounds, borders and shadows.'],
+      ['details · picker','sample the hue wheel, any of 216 web-safe colours or an image pixel. open image updates only the shared source. extract image in the toolbar also changes unlocked swatches.'],
+      ['details · collection','save favourites, private notes and palettes in this browser. the four examples come from the supplied Color Hex page.'],
+      ['sample site theme','read the current site theme into the palette, starting with accent, prompt and link colours. the preview follows the site appearance. sampling leaves the site itself unchanged.'],
+      ['names','choose an unlocked swatch. search 32,007 names or limit results to 5,000 curated picks. enter a six-digit hex or clear the field to find nearby colours in OKLab. ≈ marks an approximate match. picking a result uses its exact hex.'],
+      ['ramps','select a swatch to preview 11 shades from 50 to 950. adjust the RampenSau curve, hue shift, light range and desaturation. the original colour sits at 500 except pure white and black, which sit at the ends. check marks identify shades with at least 4.5∶1 contrast on both site surfaces. apply to palette uses the preview and keeps locked colours.'],
+      ['swatches','choose two to eight colours. extraction looks for up to this many distinct colours, adding a contrasting partner for a single colour. the arrow promotes a colour to the seed. generate follows the chosen harmony. random starts with a fresh seed unless the first colour is locked.'],
+      ['site UI','compare text on the background, muted text on a surface and the button label on its fill. the suggested text pairs target at least 4.5∶1. raw swatches keep their original values.'],
+      ['tokens','CSS includes the current appearance, data-theme overrides and numbered scale variables such as --swatch-1-500. JSON includes both appearances, original hex values, matched names and hex values, curve settings and full scales. HTML is a standalone visual sample.']
+    ],
+    gradient: [
+      ['layers','select a number to edit that layer. back and forward change the stacking order. up to five layers each support two to eight colours.'],
+      ['geometry','linear and conic angles use degrees. stops and centres use percentages. mesh uses a base and movable colour points. radial and mesh radii are relative to the canvas diagonal.'],
+      ['grain','adds a repeatable noise tile. the CSS embeds it as a data URL and specifies radial sizes in pixels. use the same canvas dimensions for a close match.']
+    ],
+    brand: [
+      ['identity','a blank initials field uses the first character of the name. load logo replaces the monogram. from logo extracts a palette. uploaded artwork is rasterized for export.'],
+      ['site UI','choose heading and body font stacks, corner radius and appearance. CSS includes site theme variables. fonts are resolved on the viewing device.'],
+      ['kit ZIP','includes the logo, identity board, a three-page PDF with both UI appearances, CSS, JSON and a static HTML mockup. the mockup has no live forms.']
+    ],
     icon: [
       ['text · font','select a text layer to choose a family, weight and available italic style. SF, New York and Kohinoor Bangla load on demand. the optimized SF Pro and SF Compact faces omit SF Symbols. projects reference library fonts by name. use load font to embed a separate font file you can share.'],
       ['new · open · save','start blank or choose an editable example. open a JSON project or an Apple .icon folder or ZIP. the local draft is shared between the terminal and GUI in this browser.'],
       ['local versions','choose open, give the current project a version name and select save version. restore a copy to continue editing, then undo to return to your previous draft. versions include imported images and fonts. clearing site data removes local copies, so use save to keep a JSON backup.'],
+      ['project gallery','choose more → project gallery to see local versions. new versions include a thumbnail of the saved appearance. older versions remain available by name. the current draft is saved separately.'],
+      ['import SVG paths','choose more → import SVG paths. filled paths, polygons, rectangles, circles and ellipses become independent editable layers. use a viewBox or explicit dimensions. convert strokes to outlines first. for gradients, embedded images, text, filters or complex SVG documents use + image.'],
+      ['batch SVGs','select a visible unlocked layer, then choose more → batch SVGs. choose up to 32 files totalling 32 MB. the studio substitutes each SVG into that layer and exports a ZIP of 1024 px PNGs. the layer keeps its existing fill and effects. choose original on an image layer to retain the incoming colours. the project stays unchanged.'],
       ['layers','add SVG, PNG, JPEG or WebP artwork, text or shapes. choose select multiple and use the group button to link movement. the uppermost layer draws last.'],
       ['transform','drag the square handle to resize and the round handle to rotate. a selection scales and turns around its common centre. arrow keys nudge the selection. hold Shift for larger steps. use edit this layer only in arrange or Alt-click a layer in the stack to adjust a single group member.'],
       ['arrange','open arrange in the inspector. align by edges or centres relative to the selection, canvas or safe area. select at least three objects to distribute the gaps horizontally or vertically. the outer objects stay in place and each group counts as one object.'],
       ['combine','select two or more ungrouped layers and choose a combine operation under arrange. union keeps all the artwork. subtract cuts upper shapes out of the bottom one. intersect keeps their common area. exclude removes overlaps in stack order. separate restores the individual surfaces while keeping movement linked. ungroup releases the layers.'],
       ['styles','copy style captures the current fill, gradient stops, opacity, blending and glass settings. select one or more targets and paste style to reuse them. the artwork, size and position stay in place. a customized appearance receives its own changes.'],
+      ['style library','select a layer and choose library. save its first fill colour, gradient or material under a name. choose a saved swatch to apply it to the selection. saving the same kind and name updates the preset. this library stays in the current browser.'],
+      ['axis scale & mask','adjust width and height independently as percentages of the layer size. clip below keeps the underlying layer visible and limits this layer to its silhouette. alpha mask uses the underlying shape as a stencil and hides it. inverse mask keeps the area outside the stencil. the mask source is the next visible surface below.'],
+      ['stroke, glow & texture','expand this section to add a coloured outline, a soft halo, an inner shadow or fine grain. grain stays fixed as the light moves. use individual surfaces for separate layer effects.'],
       ['shortcuts','with the canvas focused, use Ctrl+A to select visible unlocked layers, Ctrl+D to duplicate and Ctrl+G to group or ungroup. Ctrl+Alt+C copies a style and Ctrl+Alt+V pastes it. on macOS use Command in place of Ctrl.'],
       ['draw path','choose draw path from the shape menu. click to place corners or drag to draw a Bézier curve. use at least three points. click the first point to close the contour, then choose pen again to draw a cutout.'],
       ['edit path','select a shape and choose edit path. select a square anchor and use + point to split the following segment without changing its curve. choose curve to add handles or corner to remove them. hold Alt while dragging to move one handle independently. apply path saves the session as one undo step. cancel discards it.'],
@@ -574,6 +633,11 @@
       ['glass','increase translucency to reveal the glass controls. place the highlight on the inner or outer bevel, or use auto. depth changes light travel and shadow distance. refraction bends underlying artwork and dispersion separates colours near edges.'],
       ['group glass','select multiple layers and group them. combined draws one surface at the front of the group, using the front layer’s glass settings. individual restores separate edges and shadows.'],
       ['gradient','choose linear or radial and add up to six intermediate stops. change a swatch and drag its slider to move that colour along the gradient.'],
+      ['on canvas','choose on canvas beneath the gradient. drag the two coloured handles to set the gradient endpoints or the centre and radius of a radial gradient. reset restores the original axis. choose done to return to layer transforms.'],
+      ['scene lighting','classic keeps the original lighting. softbox gives a broad reflection, strip light creates narrower bands and sunset adds a warm highlight. increase caustics to brighten the opposite edge of a refracting surface. small icon sharpness applies to raster sizes up to 96 px.'],
+      ['tilt & compare','choose more → tilt & compare. move the pointer, drag on touch or choose orbit. device tilt uses motion sensors where available and may request permission. add a local reference image for a side-by-side comparison. reset stops motion. the reference stays out of the project and exports.'],
+      ['WebM','choose more → export WebM for a four-second lighting orbit at 512 px on a graphite background. keep the tab visible. recording requires browser support for WebM video capture.'],
+      ['offline ZIP','from the hosted studio choose more → offline ZIP. extract the archive and open index.html. the package includes the editor and its libraries. save projects separately and use installed fonts, load a font file or export a portable project to preserve text artwork.'],
       ['light','move over the canvas or phone to aim the light. the centre places it overhead and the edge lowers it. click to keep that angle and elevation.'],
       ['guides','show construction lines and a suggested safe area. with snap enabled, drag an edge or centre near the canvas or another layer to align it. pink lines show the match. guides also enable grid snapping. hold Alt to move freely.'],
       ['home','check the top left icon against different wallpapers. choose detail to enlarge it or add a local photo for this session. the preview uses an iOS mask and keeps the wallpaper out of your project and exports.'],
@@ -582,7 +646,7 @@
       ['iOS release kit','use a fully opaque default background. the ZIP includes an iOS asset catalog, a report of image sizes and colour channels, and a previews folder. open overview.png to compare the simulated appearances and small sizes. the catalog keeps the unmasked artwork separate. use save for an editable project.'],
       ['SVG','shapes, paths and gradients stay scalable. filters approximate glass, refraction and shadows. imported images stay embedded. supported fonts become outlines. live text needs the selected font on the viewing device. choose PNG to preserve the rendered appearance across viewers.'],
       ['Xcode','start with an opaque full-size background. export the asset catalog and use AppIcon.appiconset inside Assets.xcassets. it includes iOS, iPadOS, watchOS and macOS sizes. a separate dark foreground is included when available. Xcode applies the tint to a grayscale image.'],
-      ['Apple .icon','unzip the experimental exchange package to use its .icon folder. simple fills and positions stay editable. subtract, intersect and exclude groups each become one PNG layer. some transforms and gradients are baked in, and Apple may render lighting differently. keep a JSON original.'],
+      ['Apple .icon','unzip the experimental exchange package to use its .icon folder. simple fills and positions stay editable. subtract, intersect and exclude groups each become one PNG layer. advanced masks, axis scaling, gradient handles, texture effects and custom scene lighting flatten the default appearance to one PNG. keep a JSON original.'],
       ['portable project','open this JSON on another device to keep the same artwork. library and system text become recolourable images. images and imported font files are embedded, so check which files you want to share. use save to keep editable text with font references.']
     ],
     count: [

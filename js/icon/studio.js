@@ -36,6 +36,8 @@
   }
   const formats = [
     ['release','iOS release kit · ZIP'],
+    ['webm','light orbit · WebM'],
+    ...(!TextEngine.offline && location.protocol!=='file:'?[['offline','offline studio · ZIP']]:[]),
     ['png','PNG'],['webp','WebP'],['svg','SVG'],['ico','Windows · ICO'],['icns','macOS · ICNS'],
     ['xcode','Xcode · Assets.xcassets ZIP'],['masters','1024–4096 px · PNG ZIP'],['portable','portable project · JSON'],
     ['sizes','custom sizes · ZIP'],['web','favicons & web app · ZIP'],['apple','Apple app icons · ZIP'],
@@ -90,7 +92,7 @@
           ${button('undo','undo',glyph('undo'))}${button('redo','redo',glyph('redo'))}
         </div>
         <div class="is-row is-exports">
-          ${button('preview','preview')}${button('clipboard','copy PNG','copy PNG')}${button('export','export','export ↗')}
+          ${button('more','studio tools','more')}${button('preview','preview')}${button('clipboard','copy PNG','copy PNG')}${button('export','export','export ↗')}
         </div>
       </div>
       <div class="is-mobile">${panels.map(t=>button(t,t)).join('')}</div>
@@ -120,6 +122,7 @@
               <div class="is-guides" hidden></div>
               <div class="is-snap-lines" aria-hidden="true"><i hidden></i><i hidden></i></div>
               <div class="is-selection" hidden><i data-handle="turn" title="rotate"></i><i data-handle="size" title="resize"></i></div>
+              <svg class="is-ramp" viewBox="0 0 1024 1024" hidden><line/><circle data-end="0" r="20"/><circle data-end="2" r="20"/></svg>
             </div>
             <div class="is-phone" data-wall="dusk" aria-label="iPhone Home Screen preview" hidden></div>
             <div class="is-empty" hidden>drop artwork here<br>or add a shape or text<br>${button('import','import artwork')}${button('demo','load example')}</div>
@@ -155,7 +158,7 @@
     const dialog = $('dialog'), body = $('.is-body');
     let p = S.project(true), selected = [p.layers[5]], disposed = false, drag, floating, frame, saveTimer;
     let guides = false, lighting = false, dirty = false, editing, initial = true;
-    let copiedStyle, alignTo='selection', arrangeOpen=false;
+    let copiedStyle, alignTo='selection', arrangeOpen=false,rampLayer,rampDrag;
     const active = ()=>selected.at(-1);
     const message = text=>{ $('.is-message').textContent = text; };
     const error = err=> {
@@ -220,9 +223,54 @@
     }
     const observer = new ResizeObserver(resize);
     observer.observe(stage);
+    const ramp=$('.is-ramp');
+    function drawRamp() {
+      const l=active() && S.resolve(active(),p.mode);
+      const enabled=rampLayer===active() && l && !l.locked && !l.hidden && !lighting && ['linear','radial'].includes(l.fill);
+      ramp.toggleAttribute('hidden',!enabled);
+      if (!enabled) return;
+      const m=new DOMMatrix().translate(l.x,l.y).rotate(l.rot).scale(l.size*l.sx/100,l.size*l.sy/100).translate(-.5,-.5);
+      const coords=S.stops(l);
+      const view=stage.getBoundingClientRect(), bounds=canvas.getBoundingClientRect();
+      const unit=1024/Math.max(1,bounds.width);
+      const visible=(v,axis)=>{
+        const edge=axis==='x'?'left':'top',end=axis==='x'?'right':'bottom';
+        return Math.min((view[end]-bounds[edge]-14)*unit,Math.max((view[edge]-bounds[edge]+14)*unit,v));
+      };
+      ramp.querySelectorAll('circle').forEach((dot,i)=>{
+        const {x,y}=m.transformPoint(new DOMPoint(coords[i*2],coords[i*2+1]));
+        dot.setAttribute('r',10*unit);
+        for (const [axis,v] of [['x',visible(x,'x')],['y',visible(y,'y')]]) {
+          dot.setAttribute('c'+axis,v);
+          ramp.firstElementChild.setAttribute(axis+(i+1),v);
+        }
+        dot.style.fill=i?l.b:l.a;
+      });
+      return m;
+    }
+    ramp.onpointerdown=e=>{
+      if (e.target.dataset.end===undefined) return;
+      e.stopPropagation();
+      const l=active(),target=l.variants[p.mode] || l;
+      checkpoint();
+      target.ramp=S.stops(S.resolve(l,p.mode)).slice();
+      rampDrag={target,index:Number(e.target.dataset.end),inverse:drawRamp().inverse()};
+      ramp.setPointerCapture(e.pointerId);
+    };
+    ramp.onpointermove=e=>{
+      if (!rampDrag) return;
+      e.stopPropagation();
+      const {target,index,inverse}=rampDrag,pt=point(e);
+      const {x,y}=inverse.transformPoint(new DOMPoint(pt.x,pt.y));
+      const clamp=v=>Math.max(-2,Math.min(3,v));
+      target.ramp.splice(index,2,clamp(x),clamp(y));
+      drawRamp();changed();
+    };
+    ramp.onlostpointercapture=()=>{if (rampDrag) {rampDrag=null;refresh();}};
     function outline() {
+      drawRamp();
       const l = active();
-      selection.hidden = !l || l.hidden || !unlocked() || lighting || !root.classList.contains('is-picked');
+      selection.hidden = !l || l.hidden || !unlocked() || lighting || !ramp.hasAttribute('hidden') || !root.classList.contains('is-picked');
       if (selection.hidden) return;
       const percent = v=>v/10.24+'%';
       const {x,y}=A.box(selected,assets);
@@ -237,7 +285,7 @@
         frame=0;
         if (disposed) return;
         try {
-          const moving=detail!==true && (drag || floating!=null || editing?.type==='range');
+          const moving=detail!==true && (drag || rampDrag || floating!=null || editing?.type==='range');
           if (moving) detailTimer=setTimeout(()=>requestDraw(true),180);
           const physical=Math.ceil(art.clientWidth*window.devicePixelRatio);
           const n=home ? (moving?480:768) : moving ? Math.min(768,Math.max(512,physical)) :
@@ -252,7 +300,7 @@
           for (const small of root.querySelectorAll('.is-small canvas')) {
             const sg = small.getContext('2d');
             sg.clearRect(0,0,small.width,small.width);
-            const thumbnail=S.scaled(c,small.width);
+            const thumbnail=S.scaled(c,small.width,p.optical);
             sg.drawImage(thumbnail,0,0);
             if (thumbnail!==c) thumbnail.width=0;
           }
@@ -325,6 +373,7 @@
     function gradientFields(l) {
       if (!['linear','radial'].includes(l.fill)) return '';
       return `<div class="is-gradient" style="background:${gradientCSS(l)}"></div>
+        <div class="is-row is-style">${button('gradient','adjust gradient on canvas',rampLayer===active()?'done':'on canvas')}${button('reset-ramp','reset gradient handles','reset')}</div>
         ${l.colors.map(({at,color},i)=>`<div class="is-row is-stop">
           <input type="color" aria-label="stop ${i+1} colour" data-stop="${i}" value="${color}">
           <input type="range" aria-label="stop ${i+1} position" data-stop="${i}" min="1" max="99" value="${at}">
@@ -388,12 +437,14 @@
       const range = (k,label=k,max=100,min=0) => `<label class="is-range">${label}<input data-field="${k}" type="range" min="${min}" max="${max}" value="${l[k]}"><output>${l[k]}</output></label>`;
       const number = (k,min,max) => field(k,k,'number',`min="${min}" max="${max}"`);
       const swatch = k => field(k,k==='a'?'fill':k==='b'?'end':'remove','color');
-      const light = '<h4>scene lighting</h4>'+['light','elevation'].map(k=>
-        `<label class="is-range">${k==='light'?'angle':k}<input data-project="${k}" type="range" min="0" max="${k==='light'?360:90}" value="${p[k]}"><output>${p[k]}°</output></label>`).join('');
+      const light = `<h4>scene lighting</h4><label>environment<select data-project="environment">${options(S.environments,p.environment)}</select></label>`+['light','elevation'].map(k=>
+        `<label class="is-range">${k==='light'?'angle':k}<input data-project="${k}" type="range" min="0" max="${k==='light'?360:90}" value="${p[k]}"><output>${p[k]}°</output></label>`).join('')+
+        ['caustics','optical'].map(k=>`<label class="is-range">${k==='optical'?'small icon sharpness':k}<input data-project="${k}" type="range" min="0" max="100" value="${p[k]}"><output>${p[k]}</output></label>`).join('')+
+        button('compare','tilt & compare');
       if (!l) { fields.innerHTML='<p>select or add a layer to edit it.</p>'+light; return; }
       fields.innerHTML = `${l.locked?button('unlock','unlock layer'):''}
         ${arrangeControls(l,groupLocked)}
-        <div class="is-row is-style">${button('style-copy','copy style')}${button('style-paste','paste style')}</div>
+        <div class="is-row is-style">${button('style-copy','copy style')}${button('style-paste','paste style')}${button('library','style library','library')}</div>
         <fieldset ${l.locked?'disabled':''}>
         ${field('name','layer','text','maxlength="80"')}
         ${['image','text'].includes(l.type)?'':button('edit-path','edit path')}
@@ -409,6 +460,10 @@
         <div class="is-position">${number('x',-2048,3072)}${number('y',-2048,3072)}${button('center','center layer',glyph('center'))}</div>
         ${range('size','size',4096,8)}${range('rot','rotate',360,-360)}
         </fieldset>
+        <details class="is-extra"><summary>axis scale & mask</summary>
+          ${range('sx','width %',300,10)}${range('sy','height %',300,10)}
+          ${l.combined?'<small>separate group surfaces to mask a layer</small>':menu('masking',S.masksBelow,'mask')}
+        </details>
         ${l.type==='tile'?range('radius','corners',50):l.type==='pill'?range('radius','width',50,1):''}
         <h4>appearance</h4>
         ${p.mode==='default'?'':button('variant',(l.variants[p.mode]?'reset ':'customize ')+p.mode+' appearance')}
@@ -418,6 +473,11 @@
         ${l.fill==='linear'?range('angle','angle',360):''}
         ${menu('blend',S.blends.map(v=>v==='source-over'?[v,'normal']:v))}
         ${range('opacity')}
+        <details class="is-extra"><summary>stroke, glow & texture</summary>
+          ${range('stroke')}${field('strokeColor','stroke colour','color')}
+          ${range('glow')}${field('glowColor','glow colour','color')}
+          ${range('inner','inner shadow')}${range('noise','grain')}
+        </details>
         <fieldset ${l.combined && groupLocked?'disabled':''}>
         ${range('shadow')}
         <h4>glass</h4>
@@ -449,6 +509,7 @@
       if (hadFocus && document.activeElement===document.body) root.focus({preventScroll:true});
     }
     function pick(l,multi=false,single=false) {
+      rampLayer=null;
       const group = l?.group && !single ? p.layers.filter(item=>item.group===l.group && item!==l).concat(l) : l?[l]:[];
       if (!multi) selected=group;
       else selected=selected.filter(item=>!group.includes(item)).concat(selected.includes(l)?[]:group);
@@ -507,6 +568,12 @@
         const [,time,,name,count]=key;
         const row=document.createElement('div');
         row.className='is-version';
+        projects('readonly',store=>store.get(['thumbnail',key[2]])).then(url=>{
+          if (!url || !row.isConnected || !row.querySelector('.is-restore')) return;
+          const image=new Image();
+          image.src=url;image.alt='';image.width=image.height=42;
+          row.prepend(image);
+        }).catch(()=>{});
         row.innerHTML=`<span>${esc(name)}<small>${new Date(time).toLocaleString()} · ${count} layers</small></span>
           <button type="button" class="is-restore">restore</button>
           <button type="button" class="is-remove" aria-label="delete version" title="delete version">${glyph('trash')}</button>`;
@@ -524,7 +591,10 @@
           row.querySelector('button').onclick=()=>versionList().catch(error);
           row.lastElementChild.onclick=async()=>{
             try {
-              await projects('readwrite',store=>store.delete(key));
+              await projects('readwrite',store=>{
+                store.delete(['thumbnail',key[2]]);
+                return store.delete(key);
+              });
               if (row.isConnected) await versionList();
             } catch (err) {error(err);}
           };
@@ -576,6 +646,8 @@
       $('.is-px').hidden=!S.sized(format);
       $('.is-sizes').hidden=format!=='sizes';
       const hint = {
+        webm:'four-second lighting orbit · 512 px on a graphite background. keep this tab visible during recording.',
+        offline:'unzip and open index.html locally. includes the editor and libraries. save your project separately. use installed or imported fonts offline.',
         release:'iOS asset catalog, appearance previews, overview and check report. the catalog uses the default artwork and its dark and tinted variations.',
         xcode:'iOS, iPadOS, watchOS and macOS · unmasked default, grayscale tint and separate dark foreground when available',
         masters:'one high-resolution render · three PNGs at 1024, 2048 and 4096 px with the selected mask and appearance',
@@ -667,18 +739,61 @@
       refresh();
       message(operation?'one surface · '+operation+' from the bottom layer up · ungroup to release':'individual surfaces · movement stays linked');
     }
-    function style(cmd) {
+    function currentStyle() {
+      const l=S.resolve(active(),p.mode), material=S.resolve(driver(),p.mode);
+      return structuredClone(Object.fromEntries(S.properties.map(key=>[key,(materialKeys.includes(key)?material:l)[key]])));
+    }
+    const libraryKeys={
+      colour:['a'],gradient:['a','b','colors','angle','fill','ramp'],
+      material:[...materialKeys,'stroke','strokeColor','inner','noise','glow','glowColor']
+    };
+    async function library() {
+      if (!active()) throw Error('select a layer first');
+      openDialog('style library',`<label>save as<select class="is-kind">${options(Object.keys(libraryKeys),'colour')}</select></label>
+        <div class="is-row is-version-add"><input aria-label="preset name" maxlength="52" placeholder="preset name">
+        ${button('save-preset','save preset')}</div><div class="is-presets"></div>
+        <p class="is-note">stored in this browser · select a preset to apply it to the selection</p>`);
+      const list=$('.is-presets');
+      const records=await projects('readonly',s=>s.getAll(IDBKeyRange.bound(['preset'],['preset',[]])));
+      for (const {name,kind,values} of records) {
+        if (!Object.hasOwn(libraryKeys,kind)) continue;
+        const row=document.createElement('div');
+        row.className='is-version';
+        row.innerHTML=`<button type="button"><span>${esc(name)}<small>${esc(kind)}</small></span></button>
+          <button type="button" title="delete preset" aria-label="delete preset">${glyph('trash')}</button>`;
+        const apply=row.firstElementChild;
+        const sample=S.normalize({...S.project(),layers:[S.layer('circle',name,{...values,fill:kind==='colour'?'solid':values.fill || 'linear',size:730})]}).layers[0];
+        const preview=S.project();
+        preview.layers=[S.layer('tile','base',{size:1024,radius:0,a:'#32364b',b:'#0d1022'}),sample];
+        apply.prepend(S.draw(preview,72,assets));
+        apply.disabled=!unlocked() || selected.some(l=>S.materialLayer(p,l).locked);
+        apply.onclick=()=>{
+          const keys=libraryKeys[kind];
+          const data=Object.fromEntries(keys.map(k=>[k,sample[k]]));
+          if (kind==='colour') data.fill='solid';
+          style('style-paste',data);
+          dialog.close();
+        };
+        row.lastElementChild.onclick=async e=>{
+          const b=e.currentTarget;
+          if (!b.dataset.confirm) {b.dataset.confirm='1';b.textContent='delete?';return;}
+          try {await projects('readwrite',s=>s.delete(['preset',kind,name]));row.remove();}
+          catch (err) {error(err);}
+        };
+        list.append(row);
+      }
+    }
+    function style(cmd,source=copiedStyle) {
       if (!active()) return;
       if (cmd==='style-copy') {
-        const l=S.resolve(active(),p.mode), material=S.resolve(driver(),p.mode);
-        copiedStyle=structuredClone(Object.fromEntries(S.properties.map(key=>[key,(materialKeys.includes(key)?material:l)[key]])));
+        copiedStyle=currentStyle();
         action('style-paste').disabled=!unlocked() || selected.some(item=>S.materialLayer(p,item).locked);
         return message('style copied · select a layer and choose paste style');
       }
-      if (!copiedStyle || !unlocked() || selected.some(item=>S.materialLayer(p,item).locked)) return;
+      if (!source || !unlocked() || selected.some(item=>S.materialLayer(p,item).locked)) return;
       checkpoint();
       for (const l of selected) {
-        for (const [key,value] of Object.entries(copiedStyle)) {
+        for (const [key,value] of Object.entries(source)) {
           const target=materialKeys.includes(key)?S.materialLayer(p,l):l;
           if (key==='fill' && value==='original' && l.type!=='image') continue;
           (target.variants[p.mode] || target)[key]=structuredClone(value);
@@ -745,6 +860,72 @@
       });
     }
     async function run(cmd,el) {
+      if (cmd==='more') {
+        openDialog('studio tools',`<div class="is-tools">
+          ${button('compare','tilt & compare')}${button('open','project gallery')}${button('library','style library')}
+          ${button('paths','import SVG paths')}${button('batch','batch SVGs')}${button('video','export WebM')}
+          ${formats.some(([id])=>id==='offline')?button('offline','offline ZIP'):''}</div>
+          <input type="file" hidden accept=".svg,image/svg+xml" class="is-source">
+          <p class="is-note">import paths from a filled SVG, or select a visible layer and batch-replace its artwork with up to 32 SVGs. each result uses the current style and mask.</p>`);
+        $('.is-source').onchange=async e=>{
+          e.stopPropagation();
+          const input=e.target,files=Array.from(input.files);
+          if (!files.length) return;
+          const note=$('.is-note');
+          try {
+            input.disabled=true;
+            if (!input.multiple) {
+              const layers=await S.importPaths(files[0]);
+              if (!dialog.open || !note.isConnected) return;
+              if (layers.length+p.layers.length>64) throw Error('up to 64 layers');
+              checkpoint();
+              selected=layers;p.layers.push(...layers);
+              root.classList.add('is-picked');dialog.close();refresh();setPanel('canvas');
+              message('added '+layers.length+' editable path(s)');
+            } else {
+              const data=await S.batch(files,snapshot().project,p.layers.indexOf(active()),assets,async status=>{
+                if (!dialog.open || !note.isConnected) throw Error('cancelled');
+                note.textContent=status;await new Promise(resolve=>setTimeout(resolve,10));
+              });
+              if (dialog.open && note.isConnected) {download(data,'icons.zip','application/zip');dialog.close();}
+            }
+          } catch(err) {if (note.isConnected && dialog.open) error(err);}
+          finally {input.disabled=false;input.value='';}
+        };
+        return;
+      }
+      if (cmd==='paths' || cmd==='batch') {
+        const input=$('.is-source');
+        if (input.disabled) return;
+        input.multiple=cmd==='batch';input.click();return;
+      }
+      if (cmd==='compare') {
+        await S.fonts.ready(p);
+        if (disposed) return;
+        openDialog('tilt & compare','');
+        return S.compare(body,p,assets);
+      }
+      if (cmd==='library') return library();
+      if (cmd==='save-preset') {
+        const kind=$('.is-kind').value,source=currentStyle();
+        if (kind==='gradient' && !['linear','radial'].includes(source.fill)) throw Error('select a gradient fill first');
+        const name=$('.is-version-add input').value.trim() || active().name || kind;
+        const values=Object.fromEntries(libraryKeys[kind].map(k=>[k,source[k]]));
+        await projects('readwrite',s=>s.put({kind,name,values},['preset',kind,name]));
+        if (el.isConnected && dialog.open) return library();
+        return;
+      }
+      if (cmd==='gradient' || cmd==='reset-ramp') {
+        if (!active() || active().locked) return;
+        if (cmd==='reset-ramp') {
+          checkpoint();(active().variants[p.mode] || active()).ramp=null;return refresh();
+        }
+        if (home) action('home').click();
+        if (lighting) action('light').click();
+        rampLayer=rampLayer===active()?null:active();
+        refresh(false);setPanel('canvas');
+        return message(rampLayer?'drag the two colour handles · select the layer again to finish':'gradient handles hidden');
+      }
       if (cmd==='isolate') return pick(active(),false,selected.length>1);
       if (cmd==='style-copy' || cmd==='style-paste') return style(cmd);
       if (cmd.startsWith('align-') || cmd.startsWith('space-')) {
@@ -803,7 +984,11 @@
         const copy=S.normalize(p);
         el.disabled=true;
         try {
-          await projects('readwrite',store=>store.add(copy,key));
+          const thumb=S.draw(copy,100,assets).toDataURL();
+          await projects('readwrite',store=>{
+            store.put(thumb,['thumbnail',key[2]]);
+            return store.add(copy,key);
+          });
           if (el.isConnected) {
             $('.is-note').textContent='version saved in this browser';
             await versionList();
@@ -868,8 +1053,8 @@
         await navigator.clipboard.write([new ClipboardItem({'image/png':image})]);
         return message('copied 1024 px PNG');
       }
-      if (cmd==='export') {
-        await S.fonts.ready(p);
+      if (['export','video','offline'].includes(cmd)) {
+        if (cmd!=='offline') await S.fonts.ready(p);
         if (disposed) return;
         openDialog('export icon',`<label>format<select class="is-format">${options(formats,'png')}</select></label>
           <label class="is-px">size in px<input type="number" min="1" max="4096" value="1024"></label>
@@ -878,6 +1063,7 @@
           <p class="is-note" role="status"></p><p class="is-check" role="status"></p>
           <div class="is-row">${button('download','download')}<progress class="is-progress" aria-label="export in progress" hidden></progress>
           <button type="button" data-action="cancel-export" hidden>cancel</button></div>`);
+        if (cmd!=='export') $('.is-format').value=cmd==='video'?'webm':'offline';
         return exportInfo();
       }
       if (cmd==='cancel-export') return dialog.close();
@@ -945,6 +1131,7 @@
       const target=materialKeys.includes(field)?driver():active();
       const override=field && S.properties.includes(field) && target.variants[p.mode];
       const obj=project?p:override||target;
+      if (field==='angle' || field==='fill') obj.ramp=null;
       if (k==='tone') p.tones[p.mode]=el.value;
       else if (k==='italic') obj.italic=el.value==='true';
       else if (k==='weight' && el.tagName==='SELECT') obj.weight=Number(el.value);
@@ -1077,6 +1264,13 @@
         c.width=0;
         return alpha>5;
       };
+      if (p.layers.some(l=>l.masking!=='none')) {
+        for (const pass of S.maskedPasses(p).reverse()) {
+          if (pass.base.locked || pass.members?.some(v=>v.locked)) continue;
+          if (contains(S.passArt(pass,256,assets))) return pass.base;
+        }
+        return;
+      }
       const tested=new Set();
       for (const l of p.layers.slice().reverse()) {
         if (l.hidden || !S.resolve(l,p.mode).opacity) continue;
@@ -1178,7 +1372,7 @@
     root.onkeydown=e=>{
       if (dialog.open) { e.stopPropagation();return; }
       if (e.target.matches('input,select,textarea')) return;
-      if (drag) return;
+      if (drag || rampDrag) return;
       const key=e.key.toLowerCase();
       if ((e.ctrlKey||e.metaKey) && e.altKey && ['c','v'].includes(key) && active()) {
         e.preventDefault();

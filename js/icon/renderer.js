@@ -11,7 +11,8 @@
 
   function layer(type, name, values = {}) {
     return {
-      type, name, x:512, y:512, size:520, rot:0, opacity:100, blend:'source-over',
+      type, name, x:512, y:512, size:520, rot:0, sx:100,sy:100,opacity:100, blend:'source-over',
+      masking:'none',ramp:null,stroke:0,strokeColor:'#ffffff',glow:0,glowColor:'#88ccff',inner:0,noise:0,
       a:'#ddfaff', b:'#388eff', fill:'linear', angle:90, radius:22,
       glass:0, shine:85, bend:45, blur:20, edge:14, shadow:0,
       depth:50, dispersion:24, highlight:'auto', colors:[], combined:false, operation:'union',
@@ -25,11 +26,14 @@
   const shapes = ['tile','circle','triangle','diamond','star','spark','wave','ring','pill'];
   const blends = ['source-over','multiply','screen','overlay','lighter','soft-light','difference'];
   const properties = ['a','b','angle','fill','opacity','shadow','glass','shine','bend','blur','edge','blend','depth','dispersion','highlight','colors'];
+  properties.push('ramp','stroke','strokeColor','glow','glowColor','inner','noise');
+  const environments=['classic','softbox','strip light','sunset'];
+  const masksBelow=['none','clip below','alpha mask','inverse mask'];
   const resolve = (l,mode) => l.variants?.[mode] ? {...l,...l.variants[mode]} : l;
   function project(demo = false) {
     const p = {
       version:1, name:demo ? 'afterglow' : 'untitled', assets:{}, mask:'iOS', mode:'default',
-      light:230, elevation:30, tint:'#619aff', tones:{}, layers:[]
+      light:230, elevation:30, environment:'classic',caustics:0,optical:0,tint:'#619aff', tones:{}, layers:[]
     };
     if (demo) p.layers = [
       layer('tile','dusk',{size:1024, radius:0, a:'#2916aa', b:'#ff7091',angle:89,locked:true}),
@@ -91,13 +95,16 @@
   }
   function vector(deg) { return [Math.cos(rad(deg)),Math.sin(rad(deg))]; }
   function stops(l) {
+    if (l.ramp) return l.ramp;
+    if (l.fill==='radial') return [.5,.5,1.18,.5];
     const [x,y] = vector(l.angle);
     return [.5-x/2,.5-y/2,.5+x/2,.5+y/2];
   }
   const gradientStops = l => [{at:0,color:l.a},...l.colors,{at:100,color:l.b}].sort((a,b)=>a.at-b.at);
   function paint(ctx,l) {
     if (l.fill === 'solid') return l.a;
-    const grad = l.fill === 'radial' ? ctx.createRadialGradient(.5,.5,0,.5,.5,.68) : ctx.createLinearGradient(...stops(l));
+    const [x,y,u,v]=stops(l);
+    const grad = l.fill === 'radial' ? ctx.createRadialGradient(x,y,0,x,y,Math.max(.001,Math.hypot(u-x,v-y))) : ctx.createLinearGradient(x,y,u,v);
     for (const stop of gradientStops(l)) grad.addColorStop(stop.at/100,stop.color);
     return grad;
   }
@@ -123,7 +130,7 @@
     ctx.translate(solo ? 512 : l.x,solo ? 512 : l.y);
     ctx.rotate(rad(l.rot));
     const size = solo ? 810 : l.size;
-    ctx.scale(size,size);
+    ctx.scale(size*l.sx/100,size*l.sy/100);
     ctx.translate(-.5,-.5);
     ctx.fillStyle = paint(ctx,l);
     if (l.type === 'text') {
@@ -165,7 +172,7 @@
     out vec4 color;
     uniform sampler2D art, backdrop, coverage;
     uniform vec2 light;
-    uniform float widthPx, strength, reflection, bend, depth, dispersion, placement;
+    uniform float widthPx, strength, reflection, bend, depth, dispersion, placement, environment, caustics;
     void main(){
       vec4 src=texture(art,uv);
       if(src.a<0.001){color=vec4(0);return;}
@@ -210,6 +217,15 @@
                  +lip*(.23+.88*pow(key,5.)+.65*pow(bounce,6.));
       body*=1.-reflection*(.13+.24*bounce)*rim*(1.-lip);
       float shine=clamp(reflection*glint,0.,1.);
+      // A reflected light panel sweeps over the curved normal. Opposing
+      // shoulders focus a narrow band of transmitted light inside the rim.
+      float axis=dot(uv-.5,light)+2.*sine*cosine*facing;
+      float panel=environment<.5 ? 0. : environment<1.5 ? 1.-smoothstep(.02,.42,abs(axis-.23)) :
+        environment<2.5 ? 1.-smoothstep(.018,.108,abs(abs(axis)-.32)) : 1.-smoothstep(.02,.32,abs(axis+.08));
+      vec3 hue=environment>2.5 ? vec3(1.,.61,.27) : vec3(.84,.94,1.);
+      float focus=(1.-smoothstep(.0,.21,abs(rim-(.17+.22*depth))))*bounce*bounce;
+      body+=hue*(panel*reflection*(.11*strength+.25*rim)+focus*caustics*strength*bend*(.32+depth));
+      shine=clamp(shine+panel*reflection*rim*.19,0.,1.);
       float alpha=src.a*(1.-strength*(1.-under.a)*(1.-shine));
       color=vec4(mix(body,vec3(1.),shine),alpha);
     }`;
@@ -263,6 +279,8 @@
       gl.uniform1f(loc('depth'),l.depth/100);
       gl.uniform1f(loc('dispersion'),l.dispersion*.0014);
       gl.uniform1f(loc('placement'),['outer','inner'].indexOf(l.highlight));
+      gl.uniform1f(loc('environment'),environments.indexOf(l.environment));
+      gl.uniform1f(loc('caustics'),l.caustics/100);
       gl.drawArrays(gl.TRIANGLES,0,3);
       return canvas;
     };
@@ -307,6 +325,7 @@
     const strength=l.glass/100, reflection=l.shine/100, depth=l.depth/100;
     const overhead=1-lx*lx-ly*ly;
     const distance=l.bend/100*Math.min(width*(1.4+5*depth),n*.14);
+    const env=environments.indexOf(l.environment), hue=env===3?[1,.61,.27]:[.84,.94,1];
     const clamp=v=>Math.min(1,Math.max(0,v));
     const smooth=v=>v*v*(3-2*v);
     const index=(x,y)=>4*(Math.min(n-1,Math.max(0,y))*n+Math.min(n-1,Math.max(0,x)));
@@ -350,15 +369,21 @@
       const lip=(1-inset)*smooth(clamp((rim-.34)/.64))+
         inset*smooth(clamp((rim-.07)/.43))*(1-smooth(clamp((rim-.54)/.46)));
       const fresnel=.04+.96*(1-cosine)**5;
+      const axis=((x+.5)/n-.5)*lx+((y+.5)/n-.5)*ly+2*sine*cosine*facing;
+      const panel=env<=0?0:1-smooth(clamp(env===1?(Math.abs(axis-.23)-.02)/.4:
+        env===2?(Math.abs(Math.abs(axis)-.32)-.018)/.09:(Math.abs(axis+.08)-.02)/.3));
+      const focus=(1-smooth(clamp(Math.abs(rim-(.17+.22*depth))/.21)))*bounce*bounce;
+      const reflectionBand=panel*reflection*(.11*strength+.25*rim)+focus*l.caustics*.0001*strength*l.bend*(.32+depth);
       const shine=clamp(reflection*(rim*(.06+.22*overhead+.31*key*key+.16*bounce*bounce)
         +rim*fresnel*(.6+key+.45*bounce)
-        +lip*(.23+.88*key**5+.65*bounce**6)));
+        +lip*(.23+.88*key**5+.65*bounce**6))+panel*reflection*rim*.19);
       for (let k=0;k<3;k++) {
         const under=offset?rayColor[k]:back[i+k];
         let body=d[i+k]+(under-d[i+k])*transmission*.92;
         body+=(255-body)*strength*(.02+.16*height*height);
         body+=255*depth*strength*rim*(1-rim)*((.3+.0055*l.bend*bounce)*bounce-.18*key);
         body*=1-reflection*(.13+.24*bounce)*rim*(1-lip);
+        body+=255*hue[k]*reflectionBand;
         d[i+k]=body+(255-body)*shine;
       }
       d[i+3]*=1-(strength-transmission)*(1-shine);
@@ -424,14 +449,15 @@
   }
   // Keep group ownership, stacking and appearance overrides identical in SVG and canvas.
   function* passes(p) {
-    const visible=p.layers.map(l=>resolve(l,p.mode)).filter(l=>!l.hidden && l.opacity);
+    const bases=p.layers.filter(l=>!l.hidden && resolve(l,p.mode).opacity);
+    const visible=bases.map(l=>resolve(l,p.mode));
     for (let i=0;i<visible.length;i++) {
       let l=visible[i];
       if (l.combined && l.group) {
         const members=visible.filter(item=>item.combined && item.group===l.group);
         if (members.at(-1)!==l) continue;
         l={...resolve(materialLayer(p,l),p.mode),opacity:100,blend:'source-over'};
-        yield {layer:l,members};
+        yield {layer:l,members,base:bases[i]};
       } else {
         // Adapt a full-canvas base independently to keep vivid marks legible.
         if (!i && l.type==='tile' && l.size>=1024 && !l.variants[p.mode] &&
@@ -439,7 +465,7 @@
           const dim=color=>'#'+rgb(color).map(v=>Math.round(20+v*.16).toString(16)).join('');
           l={...l,a:dim(l.a),b:dim(l.b),colors:l.colors.map(s=>({...s,color:dim(s.color)}))};
         }
-        yield {layer:l};
+        yield {layer:l,base:bases[i]};
       }
     }
   }
@@ -449,9 +475,11 @@
     const direction=vector(light).map(v=>v*Math.cos(elevation));
     let gloss = 0;
     const c = surface(n), ctx = c.getContext('2d');
-    for (const {layer:l,members} of passes(p)) {
-      const art=members?groupArt(members,n,assets,l.operation):raster(l,n,assets);
-      const source = l.glass ? glass(art,c,l,direction) : art;
+    for (const pass of studio.maskedPasses(p)) {
+      const l=pass.layer;
+      const art=studio.passArt(pass,n,assets);
+      const surface = l.glass ? glass(art,c,{...l,environment:p.environment,caustics:p.caustics||0},direction) : art;
+      const source=studio.finish(surface,l,direction);
       ctx.save();
       ctx.globalAlpha = l.opacity/100;
       if (l.glass) gloss = Math.max(gloss,l.shine/100*ctx.globalAlpha);
@@ -476,6 +504,7 @@
       }
       ctx.drawImage(source,0,0);
       ctx.restore();
+      if (source!==surface) source.width=0;
       art.width=0;
     }
     appearance(c,p);
@@ -489,5 +518,5 @@
     }
     return c;
   }
-  Object.assign(studio,{surface,layer,project,modes,masks,shapes,marks,blends,properties,resolve,materialLayer,path,maskPath,stops,gradientStops,textStyle,raster,draw,passes,vector,groupArt,operations});
+  Object.assign(studio,{surface,layer,project,modes,masks,shapes,marks,blends,properties,resolve,materialLayer,path,maskPath,stops,gradientStops,textStyle,raster,draw,passes,vector,groupArt,operations,environments,masksBelow});
 })();

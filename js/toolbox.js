@@ -559,6 +559,14 @@
     desc: 'create layered app icons, favicons and Liquid Glass effects. export PNG, WebP, SVG, ICO, ICNS or ZIP. experimental Apple Icon Composer import and export.',
     cli: 'icon [--ui]'
   });
+  engine.graphics = [
+    ['dither', 'dithering studio', 'turn an image into pixel art with Bayer, error diffusion, halftone and retro palettes.'],
+    ['asciiart', 'ASCII art', 'convert images to ASCII, Braille, blocks or truecolour ANSI text.'],
+    ['palette', 'palette studio', 'inspect hex, RGB, HSL, HSV, CMYK, XYZ and Lab, sample pixels, search colour names, build RampenSau scales and preview site UI colours.'],
+    ['gradient', 'gradient studio', 'layer linear, radial, conic and mesh gradients with grain. export CSS or PNG.'],
+    ['brand', 'brand kit', 'design a logo, typography and site UI. export brand guidelines, theme tokens and a website sample.']
+  ].map(([id, name, desc]) => ({ id, name, desc, category: 'graphics & design', cli: id + ' [--ui]' }));
+  engine.toolsCatalog.push(...engine.graphics);
   engine.toolbox = { tools, run, parse, load };
   if (typeof module !== 'undefined') module.exports = engine.toolbox;
 })(typeof module !== 'undefined' ? require('./text-engine.js') : window.TextEngine);

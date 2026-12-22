@@ -66,22 +66,31 @@
 
   const toolbox = window.TextEngine.toolbox;
   const views = window.TextEngine.workbenchViews;
-  let studioReady;
-  function loadStudio() {
-    if (studioReady) return studioReady;
-    studioReady = Promise.all(['renderer.js', 'curves.js', 'arrange.js', 'fonts.js', 'svg.js', 'formats.js', 'production.js', 'scenes.js', 'studio.js', 'studio.css'].map(file =>
+  const isGraphics = id => window.TextEngine.graphics.some(t => t.id === id);
+  const studios = new Map();
+  function loadStudio(folder) {
+    if (studios.has(folder)) return studios.get(folder);
+    const modules = folder === 'graphics' ? ['engine.js','identity.js','palette.js','details.js','studio.js','studio.css'] :
+      ['renderer.js','curves.js','arrange.js','effects.js','fonts.js','svg.js','import.js','workflow.js',
+       'formats.js','production.js','scenes.js','studio.js','studio.css'];
+    const ready = Promise.all(modules.map(file =>
       new Promise((resolve, reject) => {
         const css = file.endsWith('.css');
         const el = document.createElement(css ? 'link' : 'script');
         if (css) el.rel = 'stylesheet';
         else el.async = false;
-        el[css ? 'href' : 'src'] = window.TextEngine.assetURL('js/icon/' + file);
+        el[css ? 'href' : 'src'] = window.TextEngine.assetURL('js/' + folder + '/' + file);
         el.onload = resolve;
         el.onerror = () => reject(Error('could not load ' + file));
         document.head.append(el);
       })
-    )).catch(error => { studioReady = null; throw error; });
-    return studioReady;
+    )).then(() => {
+      const studio = folder === 'graphics' ? window.GraphicsStudio : window.IconStudio;
+      studio.modules = modules;
+      return studio;
+    }).catch(error => { studios.delete(folder); throw error; });
+    studios.set(folder, ready);
+    return ready;
   }
   const toolKey = id => id === 'unicode' ? 'inspect' : id;
 
@@ -579,7 +588,7 @@
       }
       const category = toolbox.tools[toolId]?.category;
       const narrowTool = ['files & development','historical writing'].includes(category) && window.innerWidth <= 768;
-      this.setSidebarCollapsed(narrowTool || ['icon','ipa','markdown','cuneiform','hieroglyph','hex'].includes(toolId));
+      this.setSidebarCollapsed(narrowTool || isGraphics(toolId) || ['icon','ipa','markdown','cuneiform','hieroglyph','hex'].includes(toolId));
       this.updateLineCounter();
       this.updateStats();
       if (toolId === 'ipa') this.ipa?.focus();
@@ -695,6 +704,7 @@
         if (win) {
           win.classList.toggle('tm-tool-ipa', toolId === 'ipa');
           win.classList.toggle('tm-tool-icon', toolId === 'icon');
+          win.classList.toggle('tm-tool-graphics', isGraphics(toolId));
           win.classList.toggle('tm-tool-markdown', toolId === 'markdown');
           win.classList.toggle('tm-tool-browser', ['cuneiform','hieroglyph','hex'].includes(toolId));
           win.classList.toggle('tm-tool-signs', ['cuneiform','hieroglyph'].includes(toolId));
@@ -760,11 +770,12 @@
       if (!pane) return;
 
       const tool = toolbox.tools[toolKey(toolId)];
-      if (toolId === 'icon') {
-        pane.innerHTML = '<div role="status">loading icon studio…</div>';
+      if (toolId === 'icon' || isGraphics(toolId)) {
+        pane.innerHTML = '<div role="status">loading studio…</div>';
         const pending = this.view = {};
-        loadStudio().then(() => {
-          if (this.view === pending) this.view = window.IconStudio.mount(pane);
+        loadStudio(toolId === 'icon' ? 'icon' : 'graphics').then(async studio => {
+          if (this.view === pending && toolId === 'palette') await studio.palette.load();
+          if (this.view === pending) this.view = studio.mount(pane, toolId, this);
         }).catch(error => {
           if (this.view === pending) pane.textContent = error.message;
         });

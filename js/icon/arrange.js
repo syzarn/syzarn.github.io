@@ -38,12 +38,12 @@
       }
       const scale=l.size/Math.max(1,w,h)/2;
       for (const dx of [-1,1]) for (const dy of [-1,1]) {
-        const [x,y]=turn(w*scale*dx,h*scale*dy);
+        const [x,y]=turn(w*scale*dx*l.sx/100,h*scale*dy*l.sy/100);
         xs.push(l.x+x);ys.push(l.y+y);
       }
     } else {
       const point=(x,y)=>{
-        const [u,v]=turn((x-500)*l.size/1000,(y-500)*l.size/1000);
+        const [u,v]=turn((x-500)*l.size*l.sx/100000,(y-500)*l.size*l.sy/100000);
         return [l.x+u,l.y+v];
       };
       for (const path of S.curves.contours(l)) {
