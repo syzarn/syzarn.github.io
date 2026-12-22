@@ -14,7 +14,7 @@
       type, name, x:512, y:512, size:520, rot:0, opacity:100, blend:'source-over',
       a:'#ddfaff', b:'#388eff', fill:'linear', angle:90, radius:22,
       glass:0, shine:85, bend:45, blur:20, edge:14, shadow:0,
-      depth:50, dispersion:24, highlight:'auto', colors:[], combined:false,
+      depth:50, dispersion:24, highlight:'auto', colors:[], combined:false, operation:'union',
       text:'Aa', font:'sans-serif', weight:700, italic:false, src:'', key:0, keyColor:'#ffffff',
       group:'', locked:false, hidden:false, variants:{}, ...values
     };
@@ -55,7 +55,8 @@
     cursor:'M0 .41H1V.59H0Z'
   };
   // Normalized paths are shared with the vector writer.
-  function path(type,radius) {
+  function path(type,radius,contours) {
+    if (type==='path') return studio.curves.data(contours);
     if (Object.hasOwn(marks,type)) return marks[type];
     if (type === 'tile') {
       const r = radius / 100;
@@ -152,7 +153,7 @@
         ctx.globalCompositeOperation = 'source-in';
         ctx.fillRect(0,0,1,1);
       }
-    } else ctx.fill(new Path2D(path(l.type,l.radius)),'evenodd');
+    } else ctx.fill(new Path2D(path(l.type,l.radius,l.contours)),'evenodd');
     return c;
   }
 
@@ -180,11 +181,19 @@
       // Approximate transmission through a curved glass boundary (index 1.5).
       // A deeper lens increases the travel along the refracted ray.
       float sine=.94*sqrt(rim);
-      float ray=sine*(1.-sqrt(1.-sine*sine)/sqrt(2.25-sine*sine));
+      float cosine=sqrt(1.-sine*sine);
+      float ray=sine*(1.-cosine/sqrt(2.25-sine*sine));
       vec2 offset=normal*bend*min(widthPx*(1.4+5.*depth),.14)*ray;
+      // Interpolate premultiplied colours. Where a dispersed ray misses
+      // the backdrop, keep the central ray instead of sampling black.
       vec4 under=texture(backdrop,uv-offset);
-      under.r=texture(backdrop,uv-offset*(1.+dispersion)).r;
-      under.b=texture(backdrop,uv-offset*(1.-dispersion)).b;
+      under.rgb/=max(under.a,.00001);
+      if(dispersion>0. && rim>0.){
+        vec4 red=texture(backdrop,uv-offset*(1.+dispersion));
+        vec4 blue=texture(backdrop,uv-offset*(1.-dispersion));
+        under.r=red.r+(1.-red.a)*under.r;
+        under.b=blue.b+(1.-blue.a)*under.b;
+      }
       vec3 body=mix(src.rgb,under.rgb,strength*.92*under.a);
       float height=clamp(.5+dot(uv-.5,light),0.,1.);
       body=mix(body,vec3(1.),strength*(.02+.16*height*height));
@@ -192,8 +201,12 @@
       float luminance=dot(src.rgb,vec3(.213,.715,.072));
       float inset=placement<0.?smoothstep(.35,.88,luminance)*.55:placement;
       float lip=mix(smoothstep(.34,.98,rim),smoothstep(.07,.5,rim)*(1.-smoothstep(.54,1.,rim)),inset);
-      body+=depth*strength*rim*(1.-rim)*(.3*bounce-.18*key);
+      // Fresnel reflectance increases towards grazing angles. The opposite
+      // shoulder concentrates transmitted light just inside the bevel.
+      float fresnel=.04+.96*pow(1.-cosine,5.);
+      body+=depth*strength*rim*(1.-rim)*((.3+.55*bend*bounce)*bounce-.18*key);
       float glint=rim*(.06+.22*overhead+.31*key*key+.16*bounce*bounce)
+                 +rim*fresnel*(.6+key+.45*bounce)
                  +lip*(.23+.88*pow(key,5.)+.65*pow(bounce,6.));
       body*=1.-reflection*(.13+.24*bounce)*rim*(1.-lip);
       float shine=clamp(reflection*glint,0.,1.);
@@ -239,6 +252,7 @@
       gl.viewport(0,0,art.width,art.width);
       [art,back,coverage].forEach((source,i) => {
         gl.activeTexture(gl.TEXTURE0+i);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,i===1);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
       });
       gl.uniform2f(loc('light'),...light);
@@ -296,6 +310,20 @@
     const clamp=v=>Math.min(1,Math.max(0,v));
     const smooth=v=>v*v*(3-2*v);
     const index=(x,y)=>4*(Math.min(n-1,Math.max(0,y))*n+Math.min(n-1,Math.max(0,x)));
+    // Bilinear sampling, with the same transparent-edge treatment as WebGL.
+    const rayColor=new Float64Array(4);
+    function sample(x,y,channel=-1) {
+      const u=Math.floor(x),v=Math.floor(y),fx=x-u,fy=y-v;
+      const a=index(u,v),b=index(u+1,v),c=index(u,v+1),d=index(u+1,v+1);
+      const wa=(1-fx)*(1-fy)*back[a+3], wb=fx*(1-fy)*back[b+3];
+      const wc=(1-fx)*fy*back[c+3], wd=fx*fy*back[d+3];
+      const alpha=wa+wb+wc+wd;
+      for (let k=channel<0?0:channel;k<=(channel<0?2:channel);k++) {
+        const sum=wa*back[a+k]+wb*back[b+k]+wc*back[c+k]+wd*back[d+k];
+        rayColor[k]=channel<0 ? sum/(alpha||1) : (sum+(255-alpha)*rayColor[k])/255;
+      }
+      if (channel<0) rayColor[3]=alpha;
+    }
     pixels(art,(d,i)=>{
       const x=(i/4)%n, y=Math.floor(i/(4*n));
       const dx=mask[index(x-step,y)+3]-mask[index(x+step,y)+3];
@@ -304,22 +332,32 @@
       const rim=clamp(2*(1-mask[i+3]/255))*smooth(clamp((mag/255-.015)/.165));
       const facing=(dx*lx+dy*ly)/mag, key=Math.max(facing,0), bounce=Math.max(-facing,0);
       const sine=.94*Math.sqrt(rim);
-      const ray=sine*(1-Math.sqrt((1-sine*sine)/(2.25-sine*sine)));
+      const cosine=Math.sqrt(1-sine*sine);
+      const ray=sine*(1-cosine/Math.sqrt(2.25-sine*sine));
       const offset=distance*ray/mag;
-      const sample=scale=>index(Math.round(x-dx*offset*scale),Math.round(y-dy*offset*scale));
-      const j=sample(1), transmission=strength*back[j+3]/255;
+      if (offset) {
+        const u=dx*offset,v=dy*offset,f=l.dispersion*.0014;
+        sample(x-u,y-v);
+        if (f) {
+          sample(x-u*(1+f),y-v*(1+f),0);
+          sample(x-u*(1-f),y-v*(1-f),2);
+        }
+      }
+      const transmission=strength*(offset?rayColor[3]:back[i+3])/255;
       const height=clamp(.5+((x+.5)/n-.5)*lx+((y+.5)/n-.5)*ly);
       const lum=(.213*d[i]+.715*d[i+1]+.072*d[i+2])/255;
       const inset=l.highlight==='auto'?smooth(clamp((lum-.35)/.53))*.55:Number(l.highlight==='inner');
       const lip=(1-inset)*smooth(clamp((rim-.34)/.64))+
         inset*smooth(clamp((rim-.07)/.43))*(1-smooth(clamp((rim-.54)/.46)));
+      const fresnel=.04+.96*(1-cosine)**5;
       const shine=clamp(reflection*(rim*(.06+.22*overhead+.31*key*key+.16*bounce*bounce)
+        +rim*fresnel*(.6+key+.45*bounce)
         +lip*(.23+.88*key**5+.65*bounce**6)));
       for (let k=0;k<3;k++) {
-        const pos=offset && k!==1 ? sample(1+(1-k)*l.dispersion*.0014) : j;
-        let body=d[i+k]+(back[pos+k]-d[i+k])*transmission*.92;
+        const under=offset?rayColor[k]:back[i+k];
+        let body=d[i+k]+(under-d[i+k])*transmission*.92;
         body+=(255-body)*strength*(.02+.16*height*height);
-        body+=255*depth*strength*rim*(1-rim)*(.3*bounce-.18*key);
+        body+=255*depth*strength*rim*(1-rim)*((.3+.0055*l.bend*bounce)*bounce-.18*key);
         body*=1-reflection*(.13+.24*bounce)*rim*(1-lip);
         d[i+k]=body+(255-body)*shine;
       }
@@ -371,32 +409,29 @@
   function materialLayer(p,l) {
     return l.combined && l.group ? p.layers.findLast(v=>v.group===l.group && v.combined) : l;
   }
-  function groupArt(layers,n,assets) {
+  const operations=['union','subtract','intersect','exclude'];
+  function groupArt(layers,n,assets,operation) {
     const c=surface(n), ctx=c.getContext('2d');
+    const composite={subtract:'destination-out',intersect:'destination-in',exclude:'xor'}[operation];
     for (const l of layers) {
       const layer=raster(l,n,assets);
       ctx.globalAlpha=l.opacity/100;
-      ctx.globalCompositeOperation=l.blend;
+      ctx.globalCompositeOperation=l!==layers[0] && composite ? composite : l.blend;
       ctx.drawImage(layer,0,0);
       layer.width=0;
     }
     return c;
   }
-  function draw(p,n,assets,light=p.light) {
-    // The XY projection shortens as the light rises above the artwork.
-    const elevation=rad(p.elevation ?? 30);
-    const direction=vector(light).map(v=>v*Math.cos(elevation));
-    let gloss = 0;
-    const c = surface(n), ctx = c.getContext('2d');
+  // Keep group ownership, stacking and appearance overrides identical in SVG and canvas.
+  function* passes(p) {
     const visible=p.layers.map(l=>resolve(l,p.mode)).filter(l=>!l.hidden && l.opacity);
     for (let i=0;i<visible.length;i++) {
       let l=visible[i];
-      let art;
       if (l.combined && l.group) {
         const members=visible.filter(item=>item.combined && item.group===l.group);
         if (members.at(-1)!==l) continue;
-        art=groupArt(members,n,assets);
         l={...resolve(materialLayer(p,l),p.mode),opacity:100,blend:'source-over'};
+        yield {layer:l,members};
       } else {
         // Adapt a full-canvas base independently to keep vivid marks legible.
         if (!i && l.type==='tile' && l.size>=1024 && !l.variants[p.mode] &&
@@ -404,8 +439,18 @@
           const dim=color=>'#'+rgb(color).map(v=>Math.round(20+v*.16).toString(16)).join('');
           l={...l,a:dim(l.a),b:dim(l.b),colors:l.colors.map(s=>({...s,color:dim(s.color)}))};
         }
-        art=raster(l,n,assets);
+        yield {layer:l};
       }
+    }
+  }
+  function draw(p,n,assets,light=p.light) {
+    // The XY projection shortens as the light rises above the artwork.
+    const elevation=rad(p.elevation ?? 30);
+    const direction=vector(light).map(v=>v*Math.cos(elevation));
+    let gloss = 0;
+    const c = surface(n), ctx = c.getContext('2d');
+    for (const {layer:l,members} of passes(p)) {
+      const art=members?groupArt(members,n,assets,l.operation):raster(l,n,assets);
       const source = l.glass ? glass(art,c,l,direction) : art;
       ctx.save();
       ctx.globalAlpha = l.opacity/100;
@@ -444,5 +489,5 @@
     }
     return c;
   }
-  Object.assign(studio,{surface,layer,project,modes,masks,shapes,marks,blends,properties,resolve,materialLayer,path,maskPath,stops,gradientStops,textStyle,raster,draw});
+  Object.assign(studio,{surface,layer,project,modes,masks,shapes,marks,blends,properties,resolve,materialLayer,path,maskPath,stops,gradientStops,textStyle,raster,draw,passes,vector,groupArt,operations});
 })();

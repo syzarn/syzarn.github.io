@@ -114,7 +114,11 @@
 .is-dock {position:absolute;inset:auto 9px 19px;padding:13px 5px;border-radius:32px;background:#ffffff35;backdrop-filter:blur(14px);box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 1px #fff4;}
 .is-dock figure canvas {margin:0 auto;}
 .is-phone::after {content:"";position:absolute;bottom:6px;left:33%;width:34%;height:4px;border-radius:3px;background:currentColor;}
-.is-selection {position:absolute;aspect-ratio:1;pointer-events:none;border:1px dashed white;box-shadow:0 0 1px black;}
+.is-selection {position:absolute;pointer-events:none;border:1px dashed white;box-shadow:0 0 1px black;}
+.is-snap-lines {position:absolute;inset:0;pointer-events:none;z-index:1;}
+.is-snap-lines i {position:absolute;background:#ff5cca;box-shadow:0 0 2px #260423;}
+.is-snap-lines i:first-child {top:0;width:1px;height:100%;}
+.is-snap-lines i:last-child {left:0;height:1px;width:100%;}
 .is-selection i {width:14px;height:14px;border:2px solid #111;background:white;position:absolute;pointer-events:auto;}
 .is-selection [data-handle=size] {bottom:-7px;right:-7px;cursor:nwse-resize;}
 .is-selection [data-handle=turn] {top:-22px;left:calc(50% - 7px);border-radius:50%;cursor:crosshair;}
@@ -133,6 +137,14 @@
 .is-fields .is-position label {min-width:0;flex:1;margin:0;}
 .is-fields .is-position input[type=number] {flex:1;}
 .is-fields .is-row label {flex:1;min-width:0;}
+.is-arrange {border-block:1px solid var(--line);margin-bottom:8px;}
+.is-arrange summary {padding:7px 0;cursor:pointer;color:var(--hint);}
+.is-arrange[open] summary {color:var(--accent);}
+.is-align {display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-bottom:8px;}
+.is-align button {padding-inline:1px;}
+.is-style,.is-spacing {gap:5px;margin-bottom:8px;}
+.is-style button,.is-spacing button,.is [data-action=isolate] {flex:1;font-size:.75rem;padding-inline:3px;gap:4px;}
+.is [data-action=isolate] {width:100%;margin-bottom:8px;}
 .is-library-font {display:block;color:var(--hint);margin-top:6px;}
 .is-range output {color:var(--ink);min-width:3.5em;text-align:right;}
 .is-palette {display:flex;gap:4px;margin-bottom:8px;}
@@ -147,6 +159,26 @@
 .is-body .is-check {padding:8px 10px;border-left:2px solid var(--accent);background:var(--mid);color:var(--ink);}
 .is-body .is-invalid {border-left-color:#ef7566;}
 .is-body .is-row {flex-wrap:wrap;}
+.is [data-action=edit-path] {width:100%;margin-bottom:9px;}
+.is-path {width:min(620px,80vw);}
+.is-path svg {display:block;width:100%;height:min(80vw,clamp(220px,49dvh,580px));background:var(--base);border:1px solid var(--line);border-radius:6px;margin:12px auto;touch-action:none;cursor:crosshair;}
+.is-path pattern path {stroke:var(--line);stroke-width:2;fill:none;}
+.is-path svg > rect {stroke:var(--line);stroke-width:2;}
+.is-path g path {fill:var(--active);stroke:var(--accent);stroke-width:.004;}
+.is-path line {stroke:var(--hint);stroke-width:3;}
+.is-path g :is(rect,circle) {cursor:grab;fill:var(--ink);stroke:var(--base);stroke-width:4;}
+.is-path g :is(.picked,circle) {fill:var(--accent);stroke:var(--ink);}
+.is-path g :is(rect,circle):hover {stroke:var(--accent);stroke-width:8;}
+@media (pointer:coarse) {
+  .is-path g :is(rect,circle) {stroke-width:10;}
+  .is-path g rect {width:42px;height:42px;transform:translate(-9px,-9px);}
+  .is-path g circle {r:24px;}
+}
+.is-path output {margin-left:auto;color:var(--hint);}
+.is-body .is-path p {max-width:none;font-size:.75rem;margin:10px 0;}
+.is-body .is-path label {margin:0;white-space:nowrap;}
+.is .is-path label input {width:auto;}
+.is [data-curve=apply] {background:var(--accent);color:var(--base);margin-left:auto;}
 .is-body label > * {width:68%;}
 .is-preview {display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;width:min(650px,78vw);}
 .is-preview button {flex-direction:column;gap:6px;padding:10px 4px;}

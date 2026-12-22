@@ -28,6 +28,7 @@
       warnings.push('radial and multi-stop fills will be baked into the artwork');
     }
     if (format==='icon' && layers.some(l=>l.glass)) warnings.push('Apple may render reflections and lens depth differently');
+    if (format==='icon' && layers.some(l=>l.combined && l.operation!=='union')) warnings.push('each boolean cutout becomes one PNG layer · save JSON to keep its parts');
     if (catalog && layers.length===1) warnings.push('Xcode will derive dark appearance if the artwork has no separate foreground');
     if (!catalog && format!=='icon' && any && !['square','favicon'].includes(p.mask)) {
       const masked=S.draw({...p,mode},128,assets);

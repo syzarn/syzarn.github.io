@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const S = window.IconStudio;
+  const A = S.arrange;
   const {escapeHTML:esc} = window.SiteCommon;
   const download = window.TextEngine.workbenchViews.download;
   const options = (choices,value) => choices.map(item=>{
@@ -20,7 +21,15 @@
     undo:'M3 10H15A6 6 0 0 1 15 22M9 4L3 10L9 16',
     redo:'M21 10H9A6 6 0 0 0 9 22M15 4L21 10L15 16',
     group:'M3 3H15V15H3ZM9 15V21H21V9H15',
-    center:'M2 12H22M12 2V22M5 5H19V19H5Z'
+    center:'M2 12H22M12 2V22M5 5H19V19H5Z',
+    left:'M3 2V22M6 6H21V10H6ZM6 14H15V18H6Z',
+    middleX:'M12 2V6M12 10V14M12 18V22M3 6H21V10H3ZM7 14H17V18H7Z',
+    right:'M21 2V22M3 6H18V10H3ZM9 14H18V18H9Z',
+    top:'M2 3H22M6 6V21H10V6ZM14 6V15H18V6Z',
+    middleY:'M2 12H6M10 12H14M18 12H22M6 3V21H10V3ZM14 7V17H18V7Z',
+    bottom:'M2 21H22M6 3V18H10V3ZM14 9V18H18V9Z',
+    spaceX:'M2 4V20M22 4V20M10 6H14V18H10ZM4 12H8M16 12H20',
+    spaceY:'M4 2H20M4 22H20M6 10H18V14H6ZM12 4V8M12 16V20'
   };
   function glyph(key) {
     return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${symbols[key]}"/></svg>`;
@@ -89,7 +98,7 @@
           <h3>layers <span class="is-count"></span>${button('multi','select multiple layers','select multiple')}</h3>
           <div class="is-row is-add">
             ${button('import','import artwork','+ image')}${button('text','add text','+ text')}
-            <select aria-label="add shape" class="is-shape"><option value="">shape</option>${options(S.shapes)}</select>
+            <select aria-label="add shape" class="is-shape"><option value="">shape</option><option value="path">draw path…</option>${options(S.shapes)}</select>
           </div>
           <div class="is-list" aria-label="layer stack"></div>
           <div class="is-row is-actions">${layerActions.map(([key,title])=>button(key,title,glyph(key))).join('')}</div>
@@ -108,6 +117,7 @@
             <div class="is-art">
               <canvas aria-label="icon canvas" width="640" height="640" tabindex="0"></canvas>
               <div class="is-guides" hidden></div>
+              <div class="is-snap-lines" aria-hidden="true"><i hidden></i><i hidden></i></div>
               <div class="is-selection" hidden><i data-handle="turn" title="rotate"></i><i data-handle="size" title="resize"></i></div>
             </div>
             <div class="is-phone" data-wall="dusk" aria-label="iPhone Home Screen preview" hidden></div>
@@ -144,6 +154,7 @@
     const dialog = $('dialog'), body = $('.is-body');
     let p = S.project(true), selected = [p.layers[5]], disposed = false, drag, floating, frame, saveTimer;
     let guides = false, lighting = false, dirty = false, editing, initial = true;
+    let copiedStyle, alignTo='selection', arrangeOpen=false;
     const active = ()=>selected.at(-1);
     const message = text=>{ $('.is-message').textContent = text; };
     const error = err=> {
@@ -201,6 +212,7 @@
       const factor = $('.is-zoom').value/100;
       art.style.width = Math.max(48,(side-58)*factor)+'px';
       action('fit').textContent = Math.round(factor*100)+'%';
+      if (!initial) requestDraw();
     }
     const observer = new ResizeObserver(resize);
     observer.observe(stage);
@@ -209,27 +221,38 @@
       selection.hidden = !l || l.hidden || !unlocked() || lighting || !root.classList.contains('is-picked');
       if (selection.hidden) return;
       const percent = v=>v/10.24+'%';
-      Object.assign(selection.style,{width:percent(l.size),left:percent(l.x),top:percent(l.y),
-        transform:'translate(-50%,-50%) rotate('+l.rot+'deg)'});
+      const {x,y}=A.box(selected,assets);
+      Object.assign(selection.style,{width:percent(x[2]-x[0]),height:percent(y[2]-y[0]),
+        left:percent(x[0]),top:percent(y[0])});
     }
-    function requestDraw() {
+    let detailTimer;
+    function requestDraw(detail=false) {
       if (frame || disposed) return;
+      clearTimeout(detailTimer);
       frame=requestAnimationFrame(()=>{
         frame=0;
         if (disposed) return;
         try {
-          const n = drag || floating!=null || editing?.type==='range' ? 384 : 640;
+          const moving=detail!==true && (drag || floating!=null || editing?.type==='range');
+          if (moving) detailTimer=setTimeout(()=>requestDraw(true),180);
+          const physical=Math.ceil(art.clientWidth*window.devicePixelRatio);
+          const n=home ? (moving?480:768) : moving ? Math.min(768,Math.max(512,physical)) :
+            Math.min(2048,Math.max(1024,physical));
           const scene=floating?{...p,...floating}:p;
           const c = S.draw(home?{...scene,mask:'iOS'}:scene,n,assets);
           if (home) updatePhone(p,c);
           const g = canvas.getContext('2d');
-          g.clearRect(0,0,640,640);
-          g.drawImage(c,0,0,640,640);
+          if (canvas.width!==n) canvas.width=canvas.height=n;
+          else g.clearRect(0,0,n,n);
+          g.drawImage(c,0,0);
           for (const small of root.querySelectorAll('.is-small canvas')) {
             const sg = small.getContext('2d');
             sg.clearRect(0,0,small.width,small.width);
-            sg.drawImage(S.scaled(c,small.width),0,0);
+            const thumbnail=S.scaled(c,small.width);
+            sg.drawImage(thumbnail,0,0);
+            if (thumbnail!==c) thumbnail.width=0;
           }
+          c.width=0;
           outline();
         } catch (err) { error(err); }
       });
@@ -250,7 +273,10 @@
       }
       list.scrollTop=top;
       for (const [key] of layerActions) action(key).disabled=!unlocked();
-      action('group').disabled=!unlocked() || (selected.length<2 && !active()?.group);
+      const grouped=selected.some(l=>l.group);
+      action('group').disabled=!unlocked() || (grouped ? !active().group ||
+        selected.some(l=>l.group!==active().group) || p.layers.some(l=>l.group===active().group && l.locked)
+        : selected.length<2);
       action('group').title = active()?.group ? 'ungroup' : 'group selected layers';
     }
     function typeControls(l,field,menu,range) {
@@ -320,10 +346,37 @@
       }).join('');
       editStops().push({at,color});
     }
+    function arrangeControls(l,groupLocked) {
+      const count=A.units(selected).length, many=count>1;
+      const reference=many?alignTo:alignTo==='safe'?'safe':'canvas';
+      const icons=(axis,keys,labels)=>keys.map((key,i)=>
+        button('align-'+axis+i,labels[i],glyph(key))).join('');
+      const group=!!l.group && selected.every(item=>item.group===l.group);
+      const compound=group || (selected.length>1 && selected.every(item=>!item.group));
+      return `<details class="is-arrange" ${arrangeOpen || selected.length>1?'open':''}>
+        <summary>arrange${selected.length>1?' · '+selected.length+' layers':''}</summary>
+        <fieldset ${unlocked()?'':'disabled'}>
+          <label>align to<select class="is-reference">${options([...(many?['selection']:[]),'canvas',['safe','safe area']],reference)}</select></label>
+          <div class="is-align">
+            ${icons('x',['left','middleX','right'],['align left','centre horizontally','align right'])}
+            ${icons('y',['top','middleY','bottom'],['align top','centre vertically','align bottom'])}
+          </div>
+          ${count>=3?`<div class="is-row is-spacing">
+            ${button('space-x','equal horizontal gaps',glyph('spaceX')+'horizontal')}
+            ${button('space-y','equal vertical gaps',glyph('spaceY')+'vertical')}
+          </div>`:''}
+          ${compound?`<label>combine<select class="is-operation" ${groupLocked?'disabled':''}>
+            ${options([['','separate'],...S.operations],l.combined?driver().operation:'')}
+          </select></label>`:''}
+        </fieldset>
+        ${group?button('isolate',selected.length>1?'edit this layer only':'select whole group'):''}
+      </details>`;
+    }
     function inspector() {
       const l = active() && {...S.resolve(active(),p.mode)}, top = fields.scrollTop;
       const owner = l && S.resolve(driver(),p.mode);
       if (l?.combined) for (const key of materialKeys) l[key]=owner[key];
+      if (l) for (const k of ['x','y','rot','size']) l[k]=display(l[k]);
       const groupLocked=l?.group && p.layers.some(v=>v.group===l.group && v.locked);
       const field = (k,label=k,type='text',attrs='') =>
         `<label>${label}<input type="${type}" data-field="${k}" value="${esc(l[k])}" ${attrs}></label>`;
@@ -335,8 +388,11 @@
         `<label class="is-range">${k==='light'?'angle':k}<input data-project="${k}" type="range" min="0" max="${k==='light'?360:90}" value="${p[k]}"><output>${p[k]}°</output></label>`).join('');
       if (!l) { fields.innerHTML='<p>select or add a layer to edit it.</p>'+light; return; }
       fields.innerHTML = `${l.locked?button('unlock','unlock layer'):''}
+        ${arrangeControls(l,groupLocked)}
+        <div class="is-row is-style">${button('style-copy','copy style')}${button('style-paste','paste style')}</div>
         <fieldset ${l.locked?'disabled':''}>
         ${field('name','layer','text','maxlength="80"')}
+        ${['image','text'].includes(l.type)?'':button('edit-path','edit path')}
         ${l.group?`<label>group glass<select class="is-combine" ${groupLocked?'disabled':''}>${options(['individual','combined'],l.combined?'combined':'individual')}</select></label>`:''}
         ${l.combined?`<small>material shared via ${esc(owner.name)} · ${owner.variants[p.mode]?p.mode:'all appearances'}</small>`:''}
         <label>material<select class="is-material" ${l.combined && groupLocked?'disabled':''}>
@@ -344,9 +400,11 @@
         </select></label>
         ${l.type==='text' ? typeControls(l,field,menu,range):''}
         ${l.type==='image' ? `<div class="is-row">${swatch('keyColor')}${button('palette','extract palette','palette')}</div><div class="is-palette"></div>${range('key','tolerance')}` : ''}
-        <h4>transform</h4>
+        <h4>${selected.length>1?'transform selection':'transform'}</h4>
+        <fieldset ${unlocked()?'':'disabled'}>
         <div class="is-position">${number('x',-2048,3072)}${number('y',-2048,3072)}${button('center','center layer',glyph('center'))}</div>
-        ${range('size','size',2048,8)}${range('rot','rotate',360,-360)}
+        ${range('size','size',4096,8)}${range('rot','rotate',360,-360)}
+        </fieldset>
         ${l.type==='tile'?range('radius','corners',50):l.type==='pill'?range('radius','width',50,1):''}
         <h4>appearance</h4>
         ${p.mode==='default'?'':button('variant',(l.variants[p.mode]?'reset ':'customize ')+p.mode+' appearance')}
@@ -363,9 +421,12 @@
         ${l.glass?range('shine','specular')+menu('highlight',['auto','inner','outer'],'highlight')+
           range('depth')+range('bend','refraction')+range('dispersion')+range('blur')+range('edge','bevel',80,1):''}
         </fieldset></fieldset>${light}`;
+      action('style-paste').disabled=!copiedStyle || !unlocked() || selected.some(item=>S.materialLayer(p,item).locked);
+      $('.is-arrange').ontoggle=e=>{if (e.target.isConnected && selected.length===1) arrangeOpen=e.target.open;};
       fields.scrollTop=top;
     }
     function refresh(save=true) {
+      const hadFocus=root.contains(document.activeElement);
       syncFonts();
       stack();
       inspector();
@@ -381,12 +442,13 @@
       if (save) { changed(); persist(); }
       else requestDraw();
       outline();
+      if (hadFocus && document.activeElement===document.body) root.focus({preventScroll:true});
     }
-    function pick(l,multi=false) {
-      const group = l?.group ? p.layers.filter(item=>item.group===l.group && item!==l).concat(l) : l?[l]:[];
+    function pick(l,multi=false,single=false) {
+      const group = l?.group && !single ? p.layers.filter(item=>item.group===l.group && item!==l).concat(l) : l?[l]:[];
       if (!multi) selected=group;
-      else selected=selected.includes(l)?selected.filter(item=>!group.includes(item)):[...selected,...group];
-      root.classList.toggle('is-picked',!!l);
+      else selected=selected.filter(item=>!group.includes(item)).concat(selected.includes(l)?[]:group);
+      root.classList.toggle('is-picked',!!selected.length);
       editing=null;
       refresh(false);
       message(selected.length>1 ? selected.length+' layers · drag to move together' :
@@ -405,7 +467,7 @@
     function replace(next) {
       checkpoint();
       p=next;
-      selected=p.layers.slice(-1);
+      selectTop();
       root.classList.remove('is-picked');
       refresh();
       setPanel('canvas');
@@ -473,7 +535,7 @@
         xcode:'iOS, iPadOS, watchOS and macOS · unmasked default, grayscale tint and separate dark foreground when available',
         masters:'one high-resolution render · three PNGs at 1024, 2048 and 4096 px with the selected mask and appearance',
         portable:'reopen with open · embedded artwork and imported fonts. library and system text become recolourable images. save keeps text editable.',
-        svg:S.vectorOK(p)?'vector shapes and text with embedded image layers':'flattened PNG inside SVG to preserve materials, masks and effects',
+        svg:S.vectorOK(p)?'scalable paths and gradients · SVG filters approximate glass and shadows':'scalable shapes and filters · imported images stay embedded. text uses outlines when available or requires the selected font.',
         icon:'experimental · unzip the .icon folder. simple fills and positions stay editable. use save to keep the original project.',
         android:'the bottom visible layer becomes the background. the remaining layers become the foreground.',
         apple:'unmasked iOS and watchOS PNG sets plus a macOS ICNS file',
@@ -531,6 +593,45 @@
       p.layers=rest;
       refresh();
     }
+    function selectTop() {
+      const top=p.layers.at(-1);
+      selected=top?.group?p.layers.filter(l=>l.group===top.group):p.layers.slice(-1);
+    }
+    function newGroup() {
+      let i=1;
+      while (p.layers.some(l=>l.group==='group '+i)) i++;
+      return 'group '+i;
+    }
+    function combine(operation) {
+      if (!unlocked()) return;
+      const group=active().group || newGroup();
+      const members=active().group?p.layers.filter(l=>l.group===group):selected;
+      if (members.some(l=>l.locked)) return;
+      checkpoint();
+      for (const l of members) Object.assign(l,{group,combined:!!operation,operation:operation || 'union'});
+      refresh();
+      message(operation?'one surface · '+operation+' from the bottom layer up · ungroup to release':'individual surfaces · movement stays linked');
+    }
+    function style(cmd) {
+      if (!active()) return;
+      if (cmd==='style-copy') {
+        const l=S.resolve(active(),p.mode), material=S.resolve(driver(),p.mode);
+        copiedStyle=structuredClone(Object.fromEntries(S.properties.map(key=>[key,(materialKeys.includes(key)?material:l)[key]])));
+        action('style-paste').disabled=!unlocked() || selected.some(item=>S.materialLayer(p,item).locked);
+        return message('style copied · select a layer and choose paste style');
+      }
+      if (!copiedStyle || !unlocked() || selected.some(item=>S.materialLayer(p,item).locked)) return;
+      checkpoint();
+      for (const l of selected) {
+        for (const [key,value] of Object.entries(copiedStyle)) {
+          const target=materialKeys.includes(key)?S.materialLayer(p,l):l;
+          if (key==='fill' && value==='original' && l.type!=='image') continue;
+          (target.variants[p.mode] || target)[key]=structuredClone(value);
+        }
+      }
+      refresh();
+      message('style applied to '+selected.length+' layer(s)');
+    }
     function handleLayer(cmd,l) {
       if (cmd==='lock' || cmd==='hide' || cmd==='unlock') {
         checkpoint();
@@ -545,25 +646,62 @@
       if (cmd==='copy' && p.layers.length+selected.length>64) throw Error('up to 64 layers');
       checkpoint();
       if (cmd==='group') {
-        const name=l.group?'':'group '+(1+Math.max(0,...p.layers.map(item=>parseInt(item.group.split(' ')[1])||0)));
-        for (const item of selected) {item.group=name;item.combined=false;}
+        const name=l.group?'':newGroup();
+        const members=l.group?p.layers.filter(item=>item.group===l.group):selected;
+        for (const item of members) {item.group=name;item.combined=false;item.operation='union';}
         if (!name) selected=[l];
       }
       if (cmd==='center') {
-        const dx=512-l.x,dy=512-l.y;
-        for (const item of selected) { item.x+=dx; item.y+=dy; }
+        const b=A.box(selected,assets);
+        for (const k of ['x','y']) A.shift(selected,k,512-b[k][1]);
       }
       if (cmd==='trash') {
         p.layers=p.layers.filter(item=>!selected.includes(item));
-        selected=p.layers.slice(-1);
+        selectTop();
       }
       if (cmd==='copy') {
-        selected=p.layers.filter(item=>selected.includes(item)).map(item=>({...structuredClone(item),group:'',combined:false,name:item.name+' copy',x:item.x+24,y:item.y+24}));
+        const groups=new Map();
+        let next=1;
+        selected=p.layers.filter(item=>selected.includes(item)).map(item=>{
+          if (item.group && selected.filter(l=>l.group===item.group).length>1 && !groups.has(item.group)) {
+            while (p.layers.some(l=>l.group==='group '+next)) next++;
+            groups.set(item.group,'group '+next++);
+          }
+          const group=groups.get(item.group) || '';
+          return {...structuredClone(item),group,combined:!!group && item.combined,
+            operation:group?item.operation:'union',name:item.name+' copy'};
+        });
+        for (const k of ['x','y']) A.shift(selected,k,24);
         p.layers.push(...selected);
       }
       refresh();
     }
+    function editPath(layer) {
+      if (layer?.locked) return;
+      if (!layer && p.layers.length>=64) throw Error('up to 64 layers');
+      openDialog(layer?'edit path':'draw path','');
+      S.curves.edit(body,layer,contours=>{
+        checkpoint();
+        dialog.close();
+        if (layer) {
+          Object.assign(layer,{type:'path',contours});
+          refresh();
+        } else add(S.layer('path','path',{contours}));
+      });
+    }
     async function run(cmd,el) {
+      if (cmd==='isolate') return pick(active(),false,selected.length>1);
+      if (cmd==='style-copy' || cmd==='style-paste') return style(cmd);
+      if (cmd.startsWith('align-') || cmd.startsWith('space-')) {
+        if (!unlocked()) return;
+        checkpoint();
+        const axis=cmd[6], position=cmd.startsWith('space-')?'space':Number(cmd[7]);
+        A.align(selected,assets,axis,position,$('.is-reference').value,p.mask);
+        root.classList.add('is-picked');
+        refresh();
+        return message(el.title);
+      }
+      if (cmd==='edit-path') return editPath(active());
       if (cmd==='close') return dialog.close();
       if (cmd==='multi') {
         el.setAttribute('aria-pressed',String(el.getAttribute('aria-pressed')!=='true'));
@@ -673,7 +811,7 @@
           const out=await S.output(p,assets,$('.is-format').value,Number($('.is-px input').value),$('.is-sizes input').value,t=>note.textContent=t);
           if (!disposed && dialog.open && note.isConnected) {
             download(out.data,out.name,out.type);
-            message('exported '+out.name);
+            message('exported '+out.name+(out.notice?' · '+out.notice:''));
             dialog.close();
           }
         } finally {
@@ -693,7 +831,7 @@
       const el=e.target.closest('button');
       if (!el || initial) return;
       if (el.dataset.action) run(el.dataset.action,el).catch(error);
-      if (el.classList.contains('is-pick')) pick(p.layers[el.parentNode.dataset.index],e.shiftKey||e.ctrlKey||e.metaKey||action('multi').getAttribute('aria-pressed')==='true');
+      if (el.classList.contains('is-pick')) pick(p.layers[el.parentNode.dataset.index],e.shiftKey||e.ctrlKey||e.metaKey||action('multi').getAttribute('aria-pressed')==='true',e.altKey);
       if (el.dataset.color && active()) {
         checkpoint();
         active().keyColor=el.dataset.color;
@@ -704,7 +842,7 @@
     root.oninput=e=>{
       const el=e.target, {project,field}=el.dataset;
       if (el.matches('.is-px input')) return exportInfo();
-      if (el.matches('.is-zoom')) return resize();
+      if (el.matches('.is-zoom')) {editing=el;return resize();}
       if (initial) return;
       if (el.hasAttribute('data-stop')) {
         if (editing!==el) {checkpoint();editing=el;}
@@ -728,7 +866,18 @@
       else if (k==='weight' && el.tagName==='SELECT') obj.weight=Number(el.value);
       else if (typeof (project?p:active())[k]==='number') {
         if (el.value==='') return;
-        obj[k]=Math.min(Number(el.max),Math.max(Number(el.min),Math.round(Number(el.value))));
+        const value=Math.min(Number(el.max),Math.max(Number(el.min),Math.round(Number(el.value))));
+        if (selected.length>1 && ['x','y','size','rot'].includes(field)) {
+          if (!unlocked()) {el.value=active()[field];return;}
+          if (field==='x' || field==='y') A.shift(selected,k,value-active()[k]);
+          else {
+            const {project:before,indices}=undo.at(-1);
+            const original=indices.map(i=>before.layers[i]),from=original.at(-1);
+            A.transform(selected,original,pivot(A.box(original,assets)),k==='size'?value/from.size:1,k==='rot'?value-from.rot:0);
+            el.value=active()[k];
+            syncPosition();
+          }
+        } else obj[k]=value;
       } else obj[k]=el.value;
       const out=el.parentNode.querySelector('output');
       if (out) out.textContent=obj[k]+(['light','elevation'].includes(project)?'°':'');
@@ -746,6 +895,9 @@
       const el=e.target;
       if (initial) return;
       editing=null;
+      if (el.matches('.is-zoom')) return requestDraw();
+      if (el.matches('.is-reference')) {alignTo=el.value;return;}
+      if (el.matches('.is-operation')) return combine(el.value);
       if (el===wallpaper) return showWallpaper();
       if (el.matches('.is-photo')) {
         const file=el.files[0];
@@ -770,23 +922,22 @@
         importFiles(files).catch(error);
       } else if (el.matches('.is-format')) exportInfo();
       else if (el.matches('[data-stop]')) {persist();stack();requestDraw();}
-      else if (el.matches('.is-combine')) {
-        checkpoint();
-        for (const l of p.layers) if (l.group===active().group) l.combined=el.value==='combined';
-        refresh();
-        message(active().combined?'one glass surface at the front of the group':'each layer has its own glass');
-      } else if (el.matches('.is-material')) {
+      else if (el.matches('.is-combine')) return combine(el.value==='combined'?'union':'');
+      else if (el.matches('.is-material')) {
         const l=driver();
         if (!l || l.locked || !el.value) return;
         checkpoint();
         Object.assign(l.variants[p.mode] || l,materials[el.value]);
         refresh();
       } else if (el.matches('.is-shape') && el.value) {
-        try {checkpoint();add(S.layer(el.value,el.value));} catch (err) {error(err);}
+        try {
+          if (el.value==='path') editPath();
+          else {checkpoint();add(S.layer(el.value,el.value));}
+        } catch (err) {error(err);}
         el.value='';
       } else if (el.dataset.field || el.dataset.project) {
         persist();
-        if (el.type==='number') el.value=active()[el.dataset.field];
+        if (el.type==='number') el.value=display(active()[el.dataset.field]);
         if (el.dataset.project==='mode') {
           message(p.mode==='default'?'editing shared appearance':p.mode+' · customize a layer in the inspector');
           refresh(false);
@@ -825,11 +976,37 @@
     }
     const angle=(pt,l)=>Math.atan2(pt.y-l.y,pt.x-l.x)*180/Math.PI;
     const distance=(pt,l)=>Math.hypot(pt.x-l.x,pt.y-l.y);
+    const pivot=b=>({x:b.x[1],y:b.y[1]});
+    const lines=Array.from(root.querySelectorAll('.is-snap-lines i'));
+    function display(value) {return Math.round(value*100)/100;}
+    function syncPosition() {
+      for (const k of ['x','y','size','rot']) {
+        const input=$('[data-field="'+k+'"]');
+        input.value=display(active()[k]);
+        const out=input.nextElementSibling;
+        if (out) out.textContent=display(active()[k]);
+      }
+    }
     function hit(pt) {
-      for (let i=p.layers.length-1;i>=0;i--) {
-        const l=p.layers[i];
-        if (l.hidden||l.locked||!S.resolve(l,p.mode).opacity) continue;
-        if (S.raster(l,192,assets).getContext('2d').getImageData(pt.x*192/1024,pt.y*192/1024,1,1).data[3]>5) return l;
+      const contains=c=>{
+        const alpha=c.getContext('2d').getImageData(pt.x*c.width/1024,pt.y*c.height/1024,1,1).data[3];
+        c.width=0;
+        return alpha>5;
+      };
+      const tested=new Set();
+      for (const l of p.layers.slice().reverse()) {
+        if (l.hidden || !S.resolve(l,p.mode).opacity) continue;
+        const driver=S.materialLayer(p,l);
+        if (l.combined && driver.operation!=='union') {
+          if (tested.has(l.group)) continue;
+          tested.add(l.group);
+          if (selected.length===1 && active().group===l.group && !active().locked &&
+            !active().hidden && contains(S.raster(active(),256,assets))) return active();
+          const members=p.layers.filter(v=>v.group===l.group && v.combined && !v.hidden && S.resolve(v,p.mode).opacity);
+          if (members.some(v=>v.locked)) continue;
+          const art=S.groupArt(members.map(v=>S.resolve(v,p.mode)),256,assets,driver.operation);
+          if (contains(art)) return l;
+        } else if (!l.locked && contains(S.raster(l,256,assets))) return l;
       }
     }
     // Distance from the centre controls elevation, angle controls azimuth.
@@ -854,7 +1031,7 @@
     phone.onpointermove=e=>{if (lighting) aim(e);};
     phone.onclick=art.onclick=setLight;
     art.onpointerdown=e=>{
-      if (e.button!==0 || initial) return;
+      if (e.button!==0 || initial || drag) return;
       const start=point(e);
       if (lighting) return aim(e);
       const handle=e.target.dataset.handle;
@@ -862,43 +1039,42 @@
       const multi=e.shiftKey||e.ctrlKey||e.metaKey;
       if (!handle && (multi || !selected.includes(l))) pick(l,multi);
       if (!l || multi || !unlocked()) return;
+      canvas.focus({preventScroll:true});
       root.classList.add('is-picked');
       outline();
       art.setPointerCapture(e.pointerId);
-      drag={start,handle,l,original:selected.map(item=>({...item})),moved:false};
+      const box=A.box(selected,assets);
+      drag={start,handle,box,center:selected.length===1?{x:l.x,y:l.y}:pivot(box),
+        targets:handle?null:A.guides(p,selected,assets,guides),
+        original:selected.map(item=>({...item})),moved:false};
     };
     art.onpointermove=e=>{
       const pt=point(e);
       if (lighting) return aim(e);
       if (!drag) return;
-      const {start,handle,l,original}=drag;
+      const {start,handle,box,center,original}=drag;
       if (!drag.moved && distance(pt,start)<2) return;
       if (!drag.moved) {checkpoint();drag.moved=true;}
       const snap=$('.is-snap').checked && !e.altKey;
       if (handle==='turn') {
-        const rot=original.at(-1).rot+angle(pt,l)-angle(start,l);
-        l.rot=Math.round(rot/(snap?15:1))*(snap?15:1)%360;
+        const base=selected.length===1?original[0].rot:0;
+        const rot=base+angle(pt,center)-angle(start,center);
+        const step=snap?15:1;
+        A.transform(selected,original,center,1,Math.round(rot/step)*step-base);
       } else if (handle==='size') {
-        l.size=Math.max(8,Math.min(2048,Math.round(original.at(-1).size*distance(pt,l)/Math.max(1,distance(start,l)))));
+        A.transform(selected,original,center,distance(pt,center)/Math.max(1,distance(start,center)),0);
       } else {
         for (const axis of ['x','y']) {
-          let delta=Math.round(pt[axis]-start[axis]);
-          const target=original.at(-1)[axis]+delta;
-          if (snap) {
-            const inset=p.mask==='macOS'?85:0;
-            const step=(1024-2*inset)/8;
-            const mark=guides ? inset+Math.max(1,Math.min(7,Math.round((target-inset)/step)))*step : 512;
-            if (Math.abs(target-mark)<12) delta+=Math.round(mark)-target;
-          }
-          selected.forEach((item,i)=>item[axis]=Math.max(-2048,Math.min(3072,original[i][axis]+delta)));
+          const raw=Math.round(pt[axis]-start[axis]);
+          const {delta,guide}=snap?A.snap(box[axis],drag.targets[axis],raw,5*1024/art.clientWidth):{delta:raw};
+          const line=lines[axis==='x'?0:1];
+          line.hidden=guide===undefined;
+          if (!line.hidden) line.style[axis==='x'?'left':'top']=guide/10.24+'%';
+          selected.forEach((item,i)=>item[axis]=original[i][axis]);
+          A.shift(selected,axis,delta);
         }
       }
-      for (const k of ['x','y','size','rot']) {
-        const input=$('[data-field="'+k+'"]');
-        input.value=active()[k];
-        const out=input.nextElementSibling;
-        if (out) out.textContent=active()[k];
-      }
+      syncPosition();
       outline();
       requestDraw();
     };
@@ -906,6 +1082,7 @@
       if (!drag) return;
       const moved=drag.moved;
       drag=null;
+      for (const line of lines) line.hidden=true;
       if (moved) refresh();
     };
     phone.onpointerleave=art.onpointerleave=()=>{
@@ -917,7 +1094,19 @@
     root.onkeydown=e=>{
       if (dialog.open) { e.stopPropagation();return; }
       if (e.target.matches('input,select,textarea')) return;
-      if ((e.ctrlKey||e.metaKey) && ['z','y','s'].includes(e.key.toLowerCase())) {
+      if (drag) return;
+      const key=e.key.toLowerCase();
+      if ((e.ctrlKey||e.metaKey) && e.altKey && ['c','v'].includes(key) && active()) {
+        e.preventDefault();
+        action(key==='c'?'style-copy':'style-paste').click();
+      } else if ((e.ctrlKey||e.metaKey) && ['d','g','a'].includes(key)) {
+        e.preventDefault();
+        if (key==='a') {
+          selected=p.layers.filter(l=>!l.locked && !l.hidden);
+          root.classList.toggle('is-picked',!!selected.length);
+          refresh(false);
+        } else action(key==='d'?'copy':'group').click();
+      } else if ((e.ctrlKey||e.metaKey) && ['z','y','s'].includes(e.key.toLowerCase())) {
         e.preventDefault();
         action(e.key==='s'?'save':e.shiftKey||e.key==='y'?'redo':'undo').click();
       } else if (unlocked() && (e.key==='Delete'||e.key==='Backspace')) {
@@ -928,7 +1117,7 @@
         checkpoint();
         const amount=(e.shiftKey?10:1)*(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);
         const axis=['ArrowLeft','ArrowRight'].includes(e.key)?'x':'y';
-        selected.forEach(l=>l[axis]+=amount);
+        A.shift(selected,axis,amount);
         refresh();
       }
     };
@@ -941,7 +1130,7 @@
           const next=S.normalize(data);
           await S.prepare(next,assets);
           p=next;
-          selected=p.layers.slice(-1);
+          selectTop();
         }
         message('drag to move · select multiple to group · local autosave');
       } catch (err) { message('could not load a local draft · save a JSON copy'); }
@@ -963,6 +1152,7 @@
       window.removeEventListener('pagehide',persist);
       document.removeEventListener('visibilitychange',onHide);
       cancelAnimationFrame(frame);
+      clearTimeout(detailTimer);
       observer.disconnect();
       if (photoURL) URL.revokeObjectURL(photoURL);
       dialog.close();

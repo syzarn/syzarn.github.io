@@ -69,7 +69,7 @@
   let studioReady;
   function loadStudio() {
     if (studioReady) return studioReady;
-    studioReady = Promise.all(['renderer.js', 'fonts.js', 'formats.js', 'production.js', 'scenes.js', 'studio.js', 'studio.css'].map(file =>
+    studioReady = Promise.all(['renderer.js', 'curves.js', 'arrange.js', 'fonts.js', 'svg.js', 'formats.js', 'production.js', 'scenes.js', 'studio.js', 'studio.css'].map(file =>
       new Promise((resolve, reject) => {
         const css = file.endsWith('.css');
         const el = document.createElement(css ? 'link' : 'script');

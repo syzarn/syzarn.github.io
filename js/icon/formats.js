@@ -28,7 +28,8 @@
     p.mask = choice(raw.mask,S.masks);
     for (const key of S.modes) if (raw.tones?.[key]) p.tones[key] = color(raw.tones[key]);
     for (const input of raw.layers) {
-      const l = S.layer(choice(input.type,[...S.shapes,...Object.keys(S.marks),'image','text']),str(input.name));
+      const l = S.layer(choice(input.type,[...S.shapes,...Object.keys(S.marks),'image','text','path']),str(input.name));
+      if (l.type==='path') l.contours=S.curves.validate(input.contours);
       function readValue(key,value) {
         if (key==='highlight') return choice(value,['auto','inner','outer']);
         if (key==='colors') return Array.isArray(value) ? value.slice(0,6).map(stop=>({
@@ -51,6 +52,7 @@
       l.text = str(input.text,128);
       l.group = str(input.group,36);
       l.combined = !!l.group && input.combined===true;
+      if (l.combined) l.operation=choice(input.operation,S.operations);
       l.font = str(input.font).replace(/[^\p{L}\p{N} _-]/gu,'');
       l.italic = !!input.italic;
       S.fonts.adjust(l);
@@ -180,33 +182,7 @@
   }
 
   function vectorOK(p) {
-    return p.mode === 'default' && p.layers.every(l => l.hidden || (!l.combined && !l.glass && !l.shadow && !l.key &&
-      l.blend==='source-over' && (l.type!=='image' || l.fill==='original') && !l.font.startsWith('asset') &&
-      !(l.type==='text' && S.fonts.families.has(l.font))));
-  }
-  function svg(p,n,canvas) {
-    const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="${n}" height="${n}">`;
-    if (!vectorOK(p)) return open+`<image width="1024" height="1024" href="${canvas.toDataURL()}"/></svg>`;
-    const clip = '<path d="'+S.maskPath(p.mask)+'"/>';
-    let defs = `<clipPath id="mask">${clip}</clipPath>`, body = '';
-    for (const [i,l] of p.layers.entries()) {
-      if (l.hidden) continue;
-      const [x,y,u,v] = S.stops(l);
-      const stops = S.gradientStops(l).map(stop=>'<stop offset="'+stop.at+'%" stop-color="'+stop.color+'"/>').join('');
-      const radial = l.fill==='radial';
-      const fill = ['radial','linear'].includes(l.fill) ? 'url(#g'+i+')' : l.a;
-      if (fill.startsWith('url')) defs += radial ?
-        `<radialGradient id="g${i}" r=".68">${stops}</radialGradient>` :
-        `<linearGradient id="g${i}" x1="${x}" y1="${y}" x2="${u}" y2="${v}">${stops}</linearGradient>`;
-      body += `<g opacity="${l.opacity/100}" transform="translate(${l.x} ${l.y}) rotate(${l.rot}) scale(${l.size}) translate(-.5 -.5)" fill="${fill}">`;
-      if (l.type==='image') body += `<image width="1" height="1" href="${esc(p.assets[l.src])}"/>`;
-      else if (l.type==='text') {
-        const t = S.textStyle(S.surface(1).getContext('2d'),l);
-        body += `<text font-family="${esc(l.font)}" font-size="512" font-weight="${l.weight}" transform="translate(.5 .5) scale(${t.scale})" x="${t.x}" y="${t.y}">${esc(l.text)}</text>`;
-      } else body += `<path d="${S.path(l.type,l.radius)}" fill-rule="evenodd"/>`;
-      body += '</g>';
-    }
-    return open+'<defs>'+defs+'</defs><g clip-path="url(#mask)">'+body+'</g></svg>';
+    return p.layers.every(l=>l.hidden || (l.type!=='image' && l.type!=='text'));
   }
 
   function unpack(lib,buffer) {
@@ -333,6 +309,22 @@
     let previous;
     const layers=p.layers.filter(l=>!l.hidden);
     for (const [i,l] of layers.entries()) {
+      const driver=S.materialLayer(p,l);
+      if (l.combined && driver.operation!=='union') {
+        // The exchange format has no equivalent editable boolean operation.
+        const members=layers.filter(v=>v.group===l.group && v.combined && v.opacity);
+        if (members.at(-1)!==l) continue;
+        const filename='compound-'+i+'.png';
+        const art=S.groupArt(members,1024,assets,driver.operation);
+        files[dir+'Assets/'+filename]=await bytes(art);
+        art.width=0;
+        groups.push({name:l.group,lighting:'combined',specular:!!driver.shine,
+          shadow:{kind:'neutral',opacity:driver.shadow/100},'blur-material':driver.blur/100,
+          translucency:{enabled:!!driver.glass,value:driver.glass/100},
+          layers:[{'image-name':filename,name:l.group,'is-glass':!!driver.glass,opacity:1}]});
+        previous=null;
+        continue;
+      }
       const fills=!l.rot?nativeFills(l):{};
       if (!i && layers.length>1 && l.type==='tile' && l.size===1024 && l.x===512 && l.y===512 &&
           !l.group && !l.radius && !l.glass && l.opacity===100 && fills.fill) {
@@ -344,8 +336,7 @@
       const shape={...l,glass:0,shadow:0,opacity:100,blend:'source-over',combined:false,
         ...(l.rot?{}:{x:512,y:512,size:1024}),...(fills.fill?{a:'#ffffff',fill:'solid'}:{})};
       const scene={...p,mode:'default',mask:'square',layers:[shape]};
-      files[dir+'Assets/'+filename]=vector?utf8(svg(scene,1024)):await bytes(S.draw(scene,1024,assets));
-      const driver=S.materialLayer(p,l);
+      files[dir+'Assets/'+filename]=vector?utf8(S.vectorSVG(scene,1024,assets)):await bytes(S.draw(scene,1024,assets));
       if (!l.group || previous!==l.group) {
         const group={layers:[],lighting:l.combined?'combined':'individual',specular:!!driver.shine,
           shadow:{kind:'neutral',opacity:driver.shadow/100},'blur-material':driver.blur/100,
@@ -366,18 +357,21 @@
   async function output(p,assets,format,n,custom,progress=()=>{}) {
     await S.fonts.ready(p);
     const name = p.name.replace(/[^\p{L}\p{N}_-]+/gu,'-') || 'icon';
-    const result = (data,ext,type) => ({data,name:name+'.'+ext,type});
+    const liveFonts=new Set();
+    const svg=async size=>S.vectorSVG(p,size,assets,await S.outlines(p),liveFonts);
+    const result = (data,ext,type) => ({data,name:name+'.'+ext,type,
+      ...(liveFonts.size?{notice:'SVG uses live text · '+[...liveFonts].join(', ')}:{})});
     if (!p.layers.some(l=>!l.hidden && l.opacity)) throw Error('add a visible layer first');
     if (!Number.isInteger(n) || n<1 || n>4096) throw Error('choose a size from 1 to 4096 px');
     const check=S.validate(p,assets,format,n);
     if (check.errors.length) throw Error(check.errors[0]);
     if (format==='portable') return result(await S.portable(p,assets),'portable.studio.json','application/json');
-    const single = ['png','webp','svg','ico','icns'].includes(format);
+    if (format==='svg') return result(await svg(n),'svg','image/svg+xml');
+    const single = ['png','webp','ico','icns'].includes(format);
     const draw = (mask=p.mask,res=1024,layers=p.layers) => S.draw({...p,mask,layers},res,assets);
     if (single) {
       const target = format==='icns'?1024:format==='ico'?256:n;
       const c = scaled(draw(p.mask,Math.max(512,target)),target);
-      if (format==='svg') return result(svg(p,n,c),'svg','image/svg+xml');
       if (format==='ico') return result(await ico(c),'ico','image/x-icon');
       if (format==='icns') return result(await icns(c),'icns','image/icns');
       return result(await toBlob(c,format),format,'image/'+format);
@@ -402,7 +396,7 @@
       const c = draw();
       files['favicon.ico'] = await ico(c);
       await set(c,[16,32,96,180],v=>v===180?'apple-touch-icon.png':'favicon-'+v+'x'+v+'.png');
-      files['favicon.svg'] = utf8(svg(p,1024,c));
+      files['favicon.svg'] = utf8(await svg(1024));
       const sizes=[192,512];
       const file = v=>'web-app-manifest-'+v+'x'+v+'.png';
       await set(draw('square'),sizes,file);

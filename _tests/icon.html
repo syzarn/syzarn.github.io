@@ -52,6 +52,11 @@ async function run() {
   const fonts=await S.fonts.ready(saved);
   check(fonts.every(face=>face.status==='loaded' && app.document.fonts.has(face)),'web fonts load');
   check(await S.fonts.load(saved.layers[0])===fonts[0],'reuse loaded face');
+  const lettering=S.project();
+  lettering.layers=[{...saved.layers[1],text:'ক্ষ'}];
+  const letters=await S.output(lettering,new Map(),'svg',256);
+  check(!letters.data.includes('<text') && letters.data.includes('<path transform=') &&
+    !letters.data.includes('NaN'),'outline Kohinoor Bangla glyphs');
   const p=S.project(true), assets=new Map();
   const pixel=(ctx,x,y)=>ctx.getImageData(x,y,1,1).data[3];
   for (const mask of S.masks) {
@@ -67,6 +72,23 @@ async function run() {
   check(pixel(S.draw(project,64,assets).getContext('2d'),32,32)===255,'shared appearance');
   const vector=await S.output(flat,assets,'svg',128);
   check(vector.data.includes(S.maskPath('iOS')) && vector.data.includes(S.path('circle')) && !vector.data.includes('<image'),'flat SVG and shared silhouette');
+  for (const type of [...S.shapes,...Object.keys(S.marks)]) {
+    const paths=S.curves.contours(S.layer(type,type));
+    check(paths.length && paths.every(path=>path.length>=3),'convert '+type);
+  }
+  for (const radius of [0,50]) {
+    const tile=S.curves.contours(S.layer('tile','base',{radius}));
+    check(tile[0].length===4 && S.curves.data(tile).includes('C')===!!radius,'tile corner limit '+radius);
+  }
+  const contours=S.curves.contours(S.layer('ring','ring'));
+  S.curves.split(contours[0],0);
+  const custom=S.normalize(JSON.parse(JSON.stringify({...flat,layers:[S.layer('path','ring',{contours})]})));
+  const cutout=S.draw(custom,256,assets).getContext('2d');
+  check(custom.layers[0].contours[0].length===5 && !pixel(cutout,128,128) && pixel(cutout,185,128),'split curve and restore cutout');
+  check((await S.output(custom,assets,'svg',256)).data.includes(S.curves.data(contours)),'custom SVG geometry');
+  let rejected=false;
+  try {S.normalize({...flat,layers:[{type:'path',contours:[[[0,1]]]}]});} catch {rejected=true;}
+  check(rejected,'reject incomplete path');
   const pane=S.layer('tile','glass',{size:600,glass:85,edge:32,shine:100,blur:0,fill:'solid',a:'#304080'});
   const base=S.layer('tile','base',{size:1024,radius:0,fill:'solid',a:'#101020'});
   const stripe=S.layer('tile','stripe',{size:540,radius:0,fill:'solid',a:'#ff8030'});
@@ -83,6 +105,9 @@ async function run() {
   for (const name of S.examples) {
     const example=S.normalize(JSON.parse(JSON.stringify(S.example(name))));
     check(example.name===name && pixel(S.draw(example,160,assets).getContext('2d'),80,80)===255,'render '+name);
+    const svg=(await S.output(example,assets,'svg',256)).data;
+    check(svg.includes('<filter') && !svg.includes('data:image') && !svg.includes('<image '),'vector glass '+name);
+    if (name==='rsh') check(svg.includes(S.marks.terminalMark) && svg.includes(S.marks.cursor),'preserve pixel-art geometry');
   }
   const lens=S.example('eclipse');
   lens.elevation=72;
@@ -103,11 +128,48 @@ async function run() {
   check(red(S.draw(gradient,128,assets).getContext('2d'),64,64)>230,'gradient centre');
   const gradientSVG=await S.output(gradient,assets,'svg',128);
   check(gradientSVG.data.includes('offset="50%" stop-color="#ff1300"'),'gradient SVG');
-  const raster=await S.output(p,assets,'svg',128);
-  check(raster.data.includes('data:image/png'),'material SVG');
-  const wrapped=await S.source(new File([raster.data],'material.svg',{type:'image/svg+xml'}));
-  const image=await S.decode('asset1',wrapped);
-  check(image.naturalWidth>0,'embedded PNG in an SVG');
+  async function svgPixels(project) {
+    const svg=await S.output(project,assets,'svg',256);
+    const url=await S.source(new File([svg.data],'material.svg',{type:'image/svg+xml'}));
+    const image=await S.decode('asset1',url);
+    const ctx=S.surface(256).getContext('2d');
+    ctx.drawImage(image,0,0,256,256);
+    return ctx;
+  }
+  const glassOnly=await svgPixels({...flat,layers:[pane]});
+  check(!pixel(glassOnly,128,0) && pixel(glassOnly,128,128)>0 && pixel(glassOnly,128,128)<100,'SVG transparency');
+  const withLens=await svgPixels(lens);
+  const withoutLens=await svgPixels({...lens,layers:lens.layers.map(l=>({...l,bend:0}))});
+  check(!pixel(withLens,0,0) && pixel(withLens,128,128)===255,'SVG mask and background');
+  check(changes(withLens.getImageData(0,0,256,256).data,withoutLens.getImageData(0,0,256,256).data),'SVG refraction');
+  const A=S.arrange, near=(a,b)=>Math.abs(a-b)<.01;
+  const shapes=[S.layer('circle','a',{x:150,size:100}),S.layer('tile','b',{x:470,size:180}),
+    S.layer('circle','c',{x:900,size:200})];
+  A.align(shapes,assets,'x','space','selection','iOS');
+  check(near(shapes[1].x,500) && shapes[0].x===150 && shapes[2].x===900,'equal gaps for unequal widths');
+  A.align(shapes,assets,'y',0,'safe','iOS');
+  check(shapes.every(l=>near(A.bounds(l,assets).y[0],128)),'align to safe area');
+  const pair=[S.layer('circle','a',{x:350,size:100,group:'pair'}),S.layer('circle','b',{x:450,size:100,group:'pair'})];
+  A.align(pair,assets,'x',1,'canvas','iOS');
+  check(pair[0].x===462 && pair[1].x===562,'align group as one unit');
+  A.transform(pair,structuredClone(pair),{x:512,y:512},2,90);
+  check(pair.every(l=>near(l.x,512) && l.size===200 && l.rot===90) && near(pair[1].y-pair[0].y,200),'scale and rotate around group pivot');
+  const snap=A.snap([10,30,50],[83,97],31,5);
+  check(snap.guide===83 && snap.delta===33 && A.snap([0],[5],0,3).guide===undefined,'nearest edge and snap tolerance');
+  const footprint=ctx=>[80,128,176].map(x=>Number(pixel(ctx,x,128)>128)).join('');
+  for (const [operation,expected] of Object.entries({union:'111',subtract:'100',intersect:'010',exclude:'101'})) {
+    const grouped=S.project();
+    grouped.layers=[400,624].map(x=>S.layer('circle','disc',{x,size:480,group:'pair',combined:true,operation}));
+    const roundTrip=S.normalize(JSON.parse(JSON.stringify(grouped)));
+    check(footprint(S.draw(roundTrip,256,assets).getContext('2d'))===expected,'canvas '+operation);
+    check(footprint(await svgPixels(roundTrip))===expected,'SVG '+operation);
+    if (operation==='subtract') {
+      const pkg=await S.output(roundTrip,assets,'icon',1024);
+      const apple=await S.open([new File([pkg.data],pkg.name)]), decoded=new Map();
+      await S.prepare(apple,decoded);
+      check(apple.layers.length===1 && footprint(S.draw(apple,256,decoded).getContext('2d'))===expected,'Apple cutout export');
+    }
+  }
   for (const format of ['png','webp']) {
     const out=await S.output(p,assets,format,96);
     const img=await createImageBitmap(out.data);
@@ -131,6 +193,7 @@ async function run() {
     const out=await S.output(p,assets,format,512,'24,72',()=>{});
     const files=lib.unzipSync(out.data);
     check(files[required],format+' package');
+    if (format==='web') check(!new TextDecoder().decode(files['favicon.svg']).includes('data:image'),'scalable favicon');
     if (format==='icon') {
       const reopened=await S.open([new File([out.data],out.name)]);
       await S.prepare(reopened,assets);
@@ -165,6 +228,8 @@ async function run() {
   check(imported.layers.length===2 && imported.layers[1].y===brand.layers[1].y && imported.layers[1].size===810,'native glyph size and position');
   const letter=S.project();
   letter.layers=[S.layer('text','text',{text:'R',font:'sans-serif'})];
+  const live=await S.output(letter,assets,'svg',256);
+  check(live.notice.includes('sans-serif') && live.data.includes('<text '),'live font notice');
   const portable=await S.output(letter,assets,'portable',1024);
   const restored=await S.open([new File([portable.data],portable.name)]);
   const images=new Map();
@@ -172,6 +237,18 @@ async function run() {
   check(restored.layers[0].type==='image' && images.size===1 && letter.layers[0].type==='text','portable text copy');
   check(!S.validate(restored,images,'png').errors.length,'portable project has visible pixels');
   log('production checks passed');
+  const curve=cmd=>find('[data-curve="'+cmd+'"]').click();
+  const nodes=()=>app.document.querySelectorAll('.is-path g rect').length;
+  tap('edit-path');
+  const before=nodes();
+  curve('split');
+  check(nodes()===before+1,'split in editor');
+  curve('undo');check(nodes()===before,'local undo');
+  curve('redo');curve('apply');
+  tap('edit-path');check(nodes()===before+1,'apply curve edit');
+  curve('cancel');tap('undo');
+  tap('edit-path');check(nodes()===before,'undo curve session');
+  curve('cancel');
   tap('new');tap('blank');tap('text');
   check(find('.is-count').textContent==='1','new text');
   const choose=(selector,value)=>{
@@ -181,8 +258,12 @@ async function run() {
   };
   choose('.is-material','clear glass');
   check(find('[data-field=bend]').value==='78' && find('[data-field=shadow]').value==='32','apply glass preset');
+  tap('style-copy');
   tap('undo');
   check(find('.is-material').value==='flat' && !find('[data-field=bend]'),'undo material');
+  tap('style-paste');
+  check(find('.is-material').value==='clear glass','paste saved appearance');
+  tap('undo');
   choose('[data-project=mode]','dark');
   tap('variant');
   choose('.is-material','frosted');
@@ -196,11 +277,28 @@ async function run() {
   tap('redo');check(find('.is-count').textContent==='2','redo');
   tap('multi');find('.is-item:last-child .is-pick').click();tap('group');
   check(app.document.querySelectorAll('.is-item small').length===2,'group');
+  choose('.is-operation','subtract');
+  check(find('.is-combine').value==='combined','combine selected layers');
+  tap('copy');
+  check(find('.is-count').textContent==='4' && find('.is-operation').value==='subtract' &&
+    new Set([...app.document.querySelectorAll('.is-item small')].map(e=>e.textContent)).size===2,'duplicate retains independent group');
+  tap('undo');tap('undo');
+  check(find('.is-operation').value==='','undo boolean operation');
   tap('group');check(!find('.is-item small'),'ungroup');
   tap('new');
   check(app.document.querySelectorAll('.is-examples button').length===S.examples.length,'example gallery');
   find('.is-examples button:last-child').click();
   check(find('.is-combine').value==='combined','shared surface in inspector');
+  choose('[data-field=rot]','90');
+  check(near(Number(find('[data-field=y]').value),794.015) && find('[data-field=rot]').value==='90','rotate whole selection');
+  tap('undo');
+  tap('isolate');
+  check(app.document.querySelectorAll('.is-item[aria-selected=true]').length===1,'isolate group member');
+  tap('isolate');
+  check(app.document.querySelectorAll('.is-item[aria-selected=true]').length===5,'restore whole group');
+  tap('align-y0');
+  check(Number(find('[data-field=y]').value)===298,'align group by tallest member');
+  tap('undo');
   choose('.is-combine','individual');
   check(find('.is-combine').value==='individual','individual material');
   tap('undo');
